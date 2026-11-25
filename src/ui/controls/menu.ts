@@ -9,6 +9,10 @@ export interface MenuItem {
   action: string;
   /** Action irréversible (Supprimer) : en rouge. */
   destructive?: boolean;
+  /** Raccourci clavier affiché à droite (« Ctrl+0 »). */
+  hint?: string;
+  /** Option à cocher (v2.3) : son état est relu à chaque ouverture. */
+  checked?: () => boolean;
   onSelect: () => void;
 }
 
@@ -17,6 +21,8 @@ export interface MenuOptions {
   label: string;
   items: readonly MenuItem[];
   className?: string;
+  /** Contenu du bouton à la place de « ⋮ » (ex. le pourcentage de zoom, v2.3), et sa classe. */
+  button?: { content: Node[]; className: string };
 }
 
 export interface MenuControl {
@@ -33,20 +39,27 @@ export interface MenuControl {
 export function createMenu(options: MenuOptions): MenuControl {
   const button = h(
     'button',
-    { type: 'button', class: 'menu__button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': options.label, title: options.label },
-    [icon('more')],
+    {
+      type: 'button',
+      class: options.button ? `menu__button ${options.button.className}` : 'menu__button',
+      'aria-haspopup': 'menu',
+      'aria-expanded': 'false',
+      'aria-label': options.label,
+      title: options.label,
+    },
+    options.button?.content ?? [icon('more')],
   );
   const items = options.items.map((item) => {
     const entry = h(
       'button',
       {
         type: 'button',
-        role: 'menuitem',
+        role: item.checked ? 'menuitemcheckbox' : 'menuitem',
         tabindex: -1,
         class: `menu__item${item.destructive ? ' menu__item--destructive' : ''}`,
         'data-action': item.action,
       },
-      [icon(item.icon), h('span', {}, [item.label])],
+      [icon(item.icon), h('span', {}, [item.label]), ...(item.hint ? [h('kbd', { class: 'menu__hint' }, [item.hint])] : [])],
     );
     entry.addEventListener('click', () => {
       close(true);
@@ -60,6 +73,9 @@ export function createMenu(options: MenuOptions): MenuControl {
   const isOpen = (): boolean => !list.hidden;
 
   function open(focusIndex = 0): void {
+    options.items.forEach((item, i) => {
+      if (item.checked) items[i]?.setAttribute('aria-checked', String(item.checked()));
+    });
     list.hidden = false;
     // S'ouvre vers le haut quand la place manque en dessous (dernière rangée de cartes).
     const below = window.innerHeight - button.getBoundingClientRect().bottom;

@@ -62,7 +62,8 @@ export function connectViewNavigation({
     }
     const from = resolveView(current(), size, format());
     const to = resolveView(target, size, format());
-    const token = (tokens += 1);
+    tokens += 1;
+    const token = tokens;
     animation = { token };
     let start: number | null = null;
     const step = (time: number): void => {

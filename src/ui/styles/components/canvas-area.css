@@ -74,3 +74,13 @@
   outline: var(--focus-ring-width) dashed var(--color-accent);
   outline-offset: calc(-1 * var(--focus-ring-width));
 }
+
+/* Déplacement de la vue (v2.3) : outil Main, Espace maintenu, clic molette. */
+.canvas-area__canvas.is-hand,
+.canvas-area__canvas[data-pan="ready"] {
+  cursor: grab;
+}
+
+.canvas-area__canvas.is-panning {
+  cursor: grabbing;
+}

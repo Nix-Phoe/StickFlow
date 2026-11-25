@@ -2,6 +2,7 @@
 
 import {
   Brush,
+  Check,
   FoldHorizontal,
   UnfoldHorizontal,
   ZoomIn,
@@ -181,6 +182,7 @@ const registry = {
   stageSize: Ratio,
   ratioLocked: Link2,
   ratioUnlocked: Link2Off,
+  check: Check,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof registry;

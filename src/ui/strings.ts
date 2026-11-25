@@ -622,7 +622,23 @@ export const strings = {
   stage: {
     canvas:
       "Scène d'animation. Flèches haut et bas : choisir un nœud. " +
-      'Flèches gauche et droite : le faire tourner (Maj : rotation fine). Échap : désélectionner.',
+      'Flèches gauche et droite : le faire tourner (Maj : rotation fine). Échap : désélectionner. ' +
+      'Ctrl ou ⌘ + molette, ou pincer : zoomer. Espace + glisser, ou deux doigts : déplacer la vue.',
+  },
+
+  /** Zoom et déplacement de la vue de l'éditeur (v2.3). */
+  zoom: {
+    control: 'Zoom de la vue',
+    zoomIn: 'Zoomer',
+    zoomOut: 'Dézoomer',
+    hand: 'Outil Main : glisser pour déplacer la vue',
+    menu: (percent: string): string => `Zoom : ${percent}. Options de zoom`,
+    percent: (zoom: number): string => `${Math.round(zoom * 100)} %`,
+    fit: 'Ajuster à l’écran',
+    actual: '100 %',
+    double: '200 %',
+    selection: 'Zoomer sur la sélection',
+    fitDuringPlayback: 'Ajuster à l’écran pendant la lecture',
   },
 
   timeline: {

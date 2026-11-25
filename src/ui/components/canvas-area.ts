@@ -3,11 +3,17 @@ import '../styles/components/canvas-area.css';
 import type { StagePointer } from '../../core/events';
 import { stageView } from '../../core/selectors';
 import { NUDGE_FINE_STEP, NUDGE_STEP } from '../../interaction';
+import { createStageGestures, type GesturePointer } from '../../interaction/stage-gestures';
 import { gridSpacing, resolveView, sceneToScreen } from '../../render/viewport';
 import type { Component, ComponentContext } from '../component';
 import { h, ids } from '../dom';
 import { strings } from '../strings';
 import { imageFileOf } from '../transfer';
+
+/** Molette : une « ligne » en pixels, et vitesse du zoom (bornée pour qu'un cran de souris reste doux). */
+const WHEEL_LINE_PX = 16;
+const WHEEL_ZOOM_SPEED = 0.01;
+const WHEEL_ZOOM_CLAMP = 25;
 
 /**
  * Zone centrale : un `<canvas id="stage">` qui suit la taille de son conteneur
@@ -55,6 +61,7 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     store.watch((s) => s.session.eyedropper, (picking) => canvas.classList.toggle('is-picking', picking)),
     store.watch((s) => s.project.present.format, placeFrame),
     store.watch(stageView, placeFrame),
+    store.watch((s) => s.session.viewOptions.hand, (hand) => canvas.classList.toggle('is-hand', hand)),
   ];
 
   let observer: ResizeObserver | null = null;
@@ -75,29 +82,110 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     };
   }
 
+  // Un doigt (ou la souris, le stylet) édite ; deux doigts zooment et déplacent la vue (v2.3).
+  const gestures = createStageGestures<StagePointer>({
+    editDown: (pointer) => {
+      canvas.classList.add('is-dragging');
+      bus.emit('stage:pointer:down', pointer);
+    },
+    editMove: (pointer) => bus.emit('stage:pointer:move', pointer),
+    editUp: (pointer) => {
+      canvas.classList.remove('is-dragging');
+      bus.emit('stage:pointer:up', pointer);
+    },
+    pan: (dx, dy) => bus.emit('view:pan', { dx, dy }),
+    zoom: (factor, at) => bus.emit('view:zoom', { factor, at }),
+    fit: () => bus.emit('view:fit', { animate: true }),
+  });
+  const gesturePointer = (event: PointerEvent, pointer: StagePointer): GesturePointer => ({
+    id: event.pointerId,
+    type: pointer.pointerType ?? 'mouse',
+    button: event.button,
+    x: pointer.x,
+    y: pointer.y,
+  });
+  /** Espace maintenu au-dessus de la scène : un glisser déplace la vue. */
+  let spaceHeld = false;
+  let hovering = false;
+
   canvas.addEventListener('pointerdown', (event) => {
-    // Un seul doigt (ou le bouton principal) manipule la scène.
-    if (!event.isPrimary || event.button !== 0) return;
+    // Bouton principal (édition, ou déplacement en mode Main / Espace) ou clic molette (déplacement).
+    if (event.button !== 0 && event.button !== 1) return;
+    if (event.button === 1) event.preventDefault();
     canvas.setPointerCapture(event.pointerId);
-    canvas.classList.add('is-dragging');
-    bus.emit('stage:pointer:down', toStagePointer(event));
+    const pointer = toStagePointer(event);
+    const pan = spaceHeld || store.state.session.viewOptions.hand;
+    if (pan || event.button === 1) canvas.classList.add('is-panning');
+    gestures.down(gesturePointer(event, pointer), pointer, pan);
   });
 
   canvas.addEventListener('pointermove', (event) => {
     if (!canvas.hasPointerCapture(event.pointerId)) return;
     // Les échantillons regroupés par le navigateur donnent des traits plus fidèles au stylet.
     const samples = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
-    for (const sample of samples.length > 0 ? samples : [event]) bus.emit('stage:pointer:move', toStagePointer(sample));
+    for (const sample of samples.length > 0 ? samples : [event]) {
+      const pointer = toStagePointer(sample);
+      gestures.move(gesturePointer(sample, pointer), pointer);
+    }
   });
 
   const release = (event: PointerEvent): void => {
-    if (!canvas.classList.contains('is-dragging')) return;
-    canvas.classList.remove('is-dragging');
-    bus.emit('stage:pointer:up', toStagePointer(event));
+    const pointer = toStagePointer(event);
+    gestures.up(gesturePointer(event, pointer), pointer);
+    canvas.classList.remove('is-panning');
   };
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('lostpointercapture', release);
+  canvas.addEventListener('pointerenter', () => (hovering = true));
+  canvas.addEventListener('pointerleave', () => (hovering = false));
+
+  // Molette : Ctrl/⌘ (ou le pincement d'un pavé tactile, reçu avec ctrlKey) zoome vers le curseur ;
+  // seule, elle fait défiler la vue verticalement ; avec Maj, horizontalement.
+  canvas.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      const rect = canvas.getBoundingClientRect();
+      const unit = event.deltaMode === 1 ? WHEEL_LINE_PX : event.deltaMode === 2 ? rect.height : 1;
+      const dx = event.deltaX * unit;
+      const dy = event.deltaY * unit;
+      if (event.ctrlKey || event.metaKey) {
+        const delta = Math.max(-WHEEL_ZOOM_CLAMP, Math.min(WHEEL_ZOOM_CLAMP, dy));
+        bus.emit('view:zoom', { factor: Math.exp(-delta * WHEEL_ZOOM_SPEED), at: { x: event.clientX - rect.left, y: event.clientY - rect.top } });
+      } else if (event.shiftKey) bus.emit('view:pan', { dx: -(dy || dx), dy: 0 });
+      else bus.emit('view:pan', { dx: -dx, dy: -dy });
+    },
+    { passive: false },
+  );
+  // Safari (iOS) : le pincement ne doit pas zoomer la page sur la scène (le reste de l'app garde le zoom).
+  canvas.addEventListener('gesturestart', (event) => event.preventDefault());
+
+  // Espace maintenu au-dessus de la scène : glisser déplace la vue. Relâché sans avoir déplacé la vue,
+  // il bascule lecture / pause comme ailleurs. Les boutons et les champs gardent leur Espace.
+  const onSpaceDown = (event: KeyboardEvent): void => {
+    if (event.code !== 'Space' || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!hovering && !spaceHeld) return;
+    const target = event.target;
+    if (target instanceof HTMLButtonElement || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
+    if (target instanceof HTMLElement && target.isContentEditable) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat || spaceHeld) return;
+    spaceHeld = true;
+    gestures.panned();
+    canvas.dataset.pan = 'ready';
+  };
+  const onSpaceUp = (event: KeyboardEvent): void => {
+    if (event.code !== 'Space' || !spaceHeld) return;
+    spaceHeld = false;
+    delete canvas.dataset.pan;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!gestures.panned()) bus.emit('playback:toggle');
+  };
+  window.addEventListener('keydown', onSpaceDown, true);
+  window.addEventListener('keyup', onSpaceUp, true);
 
   // ---------- Clavier ----------
   canvas.addEventListener('keydown', (event) => {
@@ -181,7 +269,12 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     bus.emit('asset:import', { file, source: 'device' });
   };
   document.addEventListener('paste', onPaste);
-  stopWatching.push(() => document.removeEventListener('paste', onPaste));
+  stopWatching.push(
+    () => document.removeEventListener('paste', onPaste),
+    () => window.removeEventListener('keydown', onSpaceDown, true),
+    () => window.removeEventListener('keyup', onSpaceUp, true),
+    () => gestures.reset(),
+  );
 
   /** Suit les changements de `devicePixelRatio` (zoom, changement d'écran). */
   function watchPixelRatio(): () => void {

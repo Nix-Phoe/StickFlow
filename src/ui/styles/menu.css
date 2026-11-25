@@ -113,3 +113,16 @@
     animation: none;
   }
 }
+
+/* Raccourci clavier d'une action, et option cochée (v2.3). */
+.menu__hint {
+  margin-left: auto;
+  padding-left: var(--space-2);
+  color: var(--color-label-tertiary);
+  font-family: inherit;
+  font-size: var(--font-size-caption);
+}
+
+.menu__item[aria-checked="false"] .icon {
+  visibility: hidden;
+}

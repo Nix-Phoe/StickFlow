@@ -29,6 +29,7 @@ import type { AssetStore } from '../storage/asset-store';
 import type { VideoLibrary } from '../storage/video-store';
 import type { Component, ComponentContext } from '../ui/component';
 import { createCanvasArea } from '../ui/components/canvas-area';
+import { createZoomControl } from '../ui/components/zoom-control';
 import { createCharactersTab } from '../ui/components/characters-tab';
 import { createEditorPanel } from '../ui/components/editor-panel';
 import { createEnvironmentTab } from '../ui/components/environment-tab';
@@ -155,6 +156,8 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
       [createSidePanel(context), regions.panel],
       [createToolbar(context), regions.toolbar],
       [createCanvasArea(context), regions.stage],
+      // Par-dessus la scène, en bas à droite (v2.3).
+      [createZoomControl(context), regions.stage],
       [createTimeline(context, { image: drawingImage, onChange: drawing.onChange }, background), regions.timeline],
       [createProjectsDialog(context), root],
       [createEditorPanel(context), root],

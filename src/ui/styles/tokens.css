@@ -173,6 +173,8 @@
   /* Repli des images IA (v2.3) : puce d'un groupe replié, poignée d'un groupe déplié. */
   --ai-chip-width: 48px;
   --ai-handle-width: 28px;
+  /* Menu du contrôle de zoom (v2.3). */
+  --zoom-menu-width: 300px;
   --grid-size: 24px;
   --grid-major-size: 96px;
   /* Arrière-plan (v2.1) : ligne de l'onglet Environnement, sous-page, grilles. */

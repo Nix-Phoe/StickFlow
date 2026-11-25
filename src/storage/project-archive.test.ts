@@ -69,6 +69,17 @@ describe('writeProjectArchive / readProjectArchive', () => {
     expect(projects[0]?.project.environment.background).toEqual({ type: 'color', color: '#ff8800' });
   });
 
+  it('imports a .stickflow file of version 2.2 (project version 4, without display state), AI frames folded', async () => {
+    const { ui: _ui, ...project } = toProjectFile(testProject({ name: 'v2.2' })).project;
+    const old = { format: 'stickflow-project', version: 4, project };
+    const bytes = rawArchive({
+      'stickflow.json': manifest({ projects: [{ id: 'old', name: 'v2.2', createdAt: 1, updatedAt: 2, path: 'projects/old.json' }] }),
+      'projects/old.json': strToU8(JSON.stringify(old)),
+    });
+    const { projects } = await readProjectArchive(bytes);
+    expect(projects[0]?.project.ui).toEqual({ aiGroupsDefault: 'collapsed', collapsedAiGroups: {} });
+  });
+
   it('refuses a file that is not a StickFlow archive', async () => {
     await expect(readProjectArchive(strToU8('pas un zip'))).rejects.toMatchObject({ code: 'not-archive' });
     await expect(readProjectArchive(rawArchive({ 'autre.txt': strToU8('x') }))).rejects.toMatchObject({ code: 'not-archive' });

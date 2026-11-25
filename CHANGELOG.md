@@ -2,6 +2,16 @@
 
 Toutes les évolutions notables de StickFlow. Les numéros suivent le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## 2.3.0 — Repli des images IA et taille de la scène avec zoom
+
+- Timeline : les images générées par l’IA entre deux images clés forment un groupe, replié en une puce (nombre d’images, style IA) ou déplié avec une poignée de repli, comme un bloc de code. Bouton « Images IA » pour tout replier ou tout déplier, compteur « images · clés · IA », raccourcis Alt + flèches (avec Maj : tous les groupes).
+- Le repli est seulement visuel : la lecture et l’export gardent toutes les images. Pendant la lecture, la puce d’un groupe replié est surlignée et montre sa position (« 2 / 3 »). Les flèches vont d’image clé en image clé à travers un groupe replié ; une image visée par une action (annuler, rétablir…) déplie son groupe.
+- L’état replié est enregistré avec le projet, sans entrer dans l’historique. Nouveau réglage : « Images IA dans la timeline » (repliées ou dépliées) pour les nouveaux projets.
+- Taille de la scène dans l’onglet Environnement : formats ou taille personnalisée (cadenas des proportions, rapport affiché, 256 à 3 840 px), point d’ancrage, « Adapter le contenu à la nouvelle taille », aperçu avant / après, une seule étape d’annulation. Avertissement quand du contenu sort du cadre, et « Recentrer le contenu ».
+- Zoom de 10 % à 800 % dans l’éditeur : contrôle en bas à droite de la scène, Ctrl / ⌘ + molette ou pincement du pavé tactile vers le curseur, pincement et glissement à deux doigts, Espace + glisser, clic molette, outil Main, raccourcis (Ctrl / ⌘ + 0, 1, +, −, Maj + 2). Poignées et cadres gardent leur taille à l’écran ; la sélection et le dessin restent précis. Le zoom ne change ni le projet ni l’export.
+- Un nouveau personnage apparaît au centre de la vue.
+- Fichier de projet version 5 ; les projets et fichiers `.stickflow` des versions précédentes s’ouvrent toujours (groupes repliés par défaut).
+
 ## 2.2.0 — Phase 7A : mise en ligne (PWA)
 
 - Application web progressive installable : manifeste, icônes, fonctionnement complet hors ligne (service worker), bannière « Nouvelle version disponible » qui enregistre le projet ouvert avant de recharger.

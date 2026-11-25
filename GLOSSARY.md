@@ -28,6 +28,10 @@ _Avoid_ : métadonnées, entrée, fiche
 La forme et la résolution de l'animation exportée : un préréglage (YouTube 16:9, Vertical 9:16, Carré 1:1 ou Portrait 4:5) ou une taille libre (Personnalisé). Il fixe le **cadre** de la scène : la zone exportée, toujours aussi haute dans le monde, dont l'extérieur est assombri dans l'éditeur.
 _Avoid_ : ratio, résolution (seuls), format d'export (c'est GIF / PNG / vidéo)
 
+**Taille de la scène** :
+Le changement du Format de la vidéo depuis l'onglet Environnement, avec un **point d'ancrage** (le côté depuis lequel la scène s'agrandit ou rétrécit) et, au choix, l'adaptation du contenu (tout est mis à l'échelle) ou non (le contenu garde sa taille en pixels). Une seule étape d'annulation.
+_Avoid_ : redimensionner le canvas, recadrer
+
 **Modèle de départ** :
 Un Projet tout prêt (Marche, Course, Saut, Coup de poing, Salut de la main, Vide) dont on crée une copie ; le modèle lui-même n'est jamais modifié.
 _Avoid_ : template, exemple, preset
@@ -45,8 +49,12 @@ Les choix mémorisés sur l'appareil, hors de tout Projet : thème, tri et vue d
 _Avoid_ : réglages du projet, Session
 
 **Session** :
-L'état de travail du moment : frame active, sélection, lecture en cours, vitesse de prévisualisation, mode d'édition, outil, format d'export. Elle n'est ni sauvegardée ni annulable.
+L'état de travail du moment : frame active, sélection, lecture en cours, vitesse de prévisualisation, mode d'édition, outil, format d'export, Vue. Elle n'est ni sauvegardée ni annulable.
 _Avoid_ : état d'interface, préférences
+
+**Vue** :
+Le zoom (de 10 % à 800 %, 100 % = un pixel de l'export par pixel de l'écran) et la position de la scène dans l'éditeur, ou « Ajuster à l'écran » (le cadre entier). Elle fait partie de la Session : elle ne change ni le Projet ni l'export.
+_Avoid_ : caméra (qui désigne le calcul du rendu), viewport (dans les textes), zoom du navigateur
 
 **Mode d'édition** :
 Le contexte dans lequel la scène réagit au pointeur : Personnages ou Environnement. Il se choisit par l'onglet du panneau flottant ; l'autre contexte est atténué et ne capte pas les clics.
@@ -101,6 +109,10 @@ _Avoid_ : keyframe, frame utilisateur
 **Frame générée** :
 Une frame calculée par l'IA entre deux images clés voisines, jamais enregistrée ; la modifier la convertit en image clé.
 _Avoid_ : frame IA, intercalaire
+
+**Groupe d'images IA** :
+Les frames générées qui se suivent entre deux images clés (ou la transition de Répétition), désignées par l'image clé qui les précède. La timeline le replie en une **puce** ou le déplie ; c'est seulement visuel : la lecture et l'export gardent toutes ses frames. Son état est enregistré avec le Projet, hors historique.
+_Avoid_ : bloc, dossier, segment (dans les textes)
 
 **Séquence** :
 La suite des frames affichées dans la timeline et jouées : les images clés et, entre elles, les frames générées.

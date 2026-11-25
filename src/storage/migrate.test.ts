@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_FORMAT } from '../core/formats';
 import { migrateProject, MIGRATED_CHARACTER } from './migrate';
+import { DEFAULT_PROJECT_UI } from '../model/ai-groups';
 
 const v1Project = {
   name: 'Ancien',
@@ -46,7 +47,7 @@ describe('migrateProject', () => {
   });
 
   it('gives a version 2 project the YouTube 16:9 format', () => {
-    expect(migrateProject(2, { name: 'x' })).toEqual({ name: 'x', format: DEFAULT_FORMAT });
+    expect(migrateProject(2, { name: 'x' })).toEqual({ name: 'x', format: DEFAULT_FORMAT, ui: DEFAULT_PROJECT_UI });
   });
 
   it('takes a version 1 project all the way to version 3', () => {
@@ -58,18 +59,24 @@ describe('migrateProject', () => {
     expect(migrateProject(3, v3)).toEqual({
       name: 'x',
       environment: { background: { type: 'color', color: '#112233' }, shapes: [], drawing: { tiles: {} } },
+      ui: DEFAULT_PROJECT_UI,
     });
     const none = { name: 'y', environment: { background: null, shapes: [], drawing: { tiles: {} } } };
-    expect(migrateProject(3, none)).toEqual(none);
+    expect(migrateProject(3, none)).toEqual({ ...none, ui: DEFAULT_PROJECT_UI });
   });
 
   it('takes a version 1 project all the way to version 4 (no background)', () => {
     expect(migrateProject(1, v1Project)).toMatchObject({ environment: { background: null } });
   });
 
-  it('leaves a version 4 project as it is', () => {
-    const v4 = { name: 'x' };
-    expect(migrateProject(4, v4)).toBe(v4);
+  it('gives a version 4 project the default display state (AI frame groups collapsed)', () => {
+    expect(migrateProject(4, { name: 'x' })).toEqual({ name: 'x', ui: DEFAULT_PROJECT_UI });
+    expect(migrateProject(1, v1Project)).toMatchObject({ ui: DEFAULT_PROJECT_UI });
+  });
+
+  it('leaves a version 5 project as it is', () => {
+    const v5 = { name: 'x' };
+    expect(migrateProject(5, v5)).toBe(v5);
   });
 
   it('leaves malformed data for the reader to reject', () => {

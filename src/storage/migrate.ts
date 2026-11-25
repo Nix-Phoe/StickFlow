@@ -1,16 +1,23 @@
-// Migration des fichiers de Projet vers la version actuelle (4), avant validation.
+// Migration des fichiers de Projet vers la version actuelle (5), avant validation.
 // Ne valide rien : des données abîmées sont laissées telles quelles pour que la lecture les refuse.
 
 import { DEFAULT_FORMAT } from '../core/formats';
+import { DEFAULT_PROJECT_UI } from '../model/ai-groups';
 
 /** Personnage créé à partir du squelette unique d'un projet de version 1. */
 export const MIGRATED_CHARACTER = { id: 'character-1', name: 'Personnage 1' } as const;
 
-/** Convertit le contenu `project` d'un fichier de `version` donnée au format de la version 4. */
+/** Convertit le contenu `project` d'un fichier de `version` donnée au format de la version 5. */
 export function migrateProject(version: number, project: unknown): unknown {
-  if (version >= 4 || !isRecord(project)) return project;
-  if (version === 3) return fromVersion3(project);
-  return fromVersion3(fromVersion2(version < 2 ? fromVersion1(project) : project));
+  if (version >= 5 || !isRecord(project)) return project;
+  if (version === 4) return fromVersion4(project);
+  if (version === 3) return fromVersion4(fromVersion3(project));
+  return fromVersion4(fromVersion3(fromVersion2(version < 2 ? fromVersion1(project) : project)));
+}
+
+/** Version 4 : pas d'état d'affichage ; les groupes d'images IA sont repliés (valeur par défaut). */
+function fromVersion4(project: Record<string, unknown>): Record<string, unknown> {
+  return { ...project, ui: DEFAULT_PROJECT_UI };
 }
 
 /** Version 3 : l'arrière-plan était une simple couleur HEX (ou `null`). */

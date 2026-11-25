@@ -10,6 +10,7 @@ import { paintCapsules } from './canvas2d';
 import type { Rgba } from './color';
 import { DEFAULT_STICKMAN_STYLE } from './scene';
 import { buildSceneLayers } from './scene-layers';
+import { DEFAULT_PROJECT_UI } from '../model/ai-groups';
 
 /** Part de l'aperçu occupée par le personnage, le reste servant de marge. */
 const DEFAULT_FILL = 0.88;
@@ -68,6 +69,7 @@ export function paintCharacterPreview(
       keyframes: [],
       environment: { background: null, shapes: [], drawing: { tiles: {} } },
       recentColors: [],
+    ui: DEFAULT_PROJECT_UI,
       ai: {
         smoothing: { enabled: false, intensity: 1, curve: 'linear' },
         loop: { enabled: false, repeatCount: 1, infinite: false, transitionFrames: 1 },

@@ -5,6 +5,7 @@ import { DEFAULT_FORMAT } from './formats';
 import { createId } from './id';
 import { createSession, fitSessionToSequence, selectPart, type Session } from './session';
 import type { Project, SkeletonNode } from './types';
+import { DEFAULT_PROJECT_UI } from '../model/ai-groups';
 
 /** État global de l'application : le Projet (avec son historique) et la Session. */
 export interface AppState {
@@ -89,6 +90,7 @@ export function createInitialState(projectName: string, skeleton: SkeletonNode[]
     ],
     environment: { background: null, shapes: [], drawing: { tiles: {} } },
     recentColors: [],
+    ui: DEFAULT_PROJECT_UI,
     ai: {
       smoothing: { enabled: true, intensity: 3, curve: 'smooth' },
       loop: { enabled: false, repeatCount: 3, infinite: true, transitionFrames: 4 },

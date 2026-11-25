@@ -15,6 +15,7 @@ import {
   type Shape,
   type SmoothingSettings,
 } from '../../core/types';
+import { normalizeProjectUi } from '../ai-groups';
 import { mergeBackground, normalizeBackground, type BackgroundPatch } from '../background';
 import { createCharacter, DUPLICATE_OFFSET, placeNewCharacter } from '../character';
 import { normalizeBands } from '../color-bands';
@@ -350,6 +351,7 @@ export function normalizeProject(project: Project): Project {
       smoothing: normalizeSmoothing(project.ai.smoothing),
       loop: normalizeLoop(project.ai.loop),
     },
+    ui: normalizeProjectUi(project.ui),
   };
 }
 

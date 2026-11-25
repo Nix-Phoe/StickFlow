@@ -11,5 +11,6 @@ export {
   recordRecentColor,
   redo,
   undo,
+  updateUi,
   type ProjectHistory,
 } from './history';

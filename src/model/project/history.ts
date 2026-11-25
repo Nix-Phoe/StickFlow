@@ -1,6 +1,6 @@
 // Historique annuler / rétablir par instantanés du Projet (voir docs/adr/0001).
 
-import type { Project } from '../../core/types';
+import type { Project, ProjectUi } from '../../core/types';
 import { applyToProject, coalesceKey, normalizeProject, withRecentColor, type ProjectChange } from './changes';
 
 /** Nombre maximal d'étapes d'annulation conservées. */
@@ -68,6 +68,16 @@ export function recordRecentColor(history: ProjectHistory, color: string): Proje
   if (present === history.present) return history;
   const recolor = (project: Project): Project => ({ ...project, recentColors: present.recentColors });
   return { ...history, present, past: history.past.map(recolor), future: history.future.map(recolor) };
+}
+
+/**
+ * Change l'état d'affichage (repli des images IA, v2.3). Ce n'est pas une étape d'annulation :
+ * il est appliqué à tous les instantanés, pour qu'annuler ne replie ni ne déplie rien.
+ */
+export function updateUi(history: ProjectHistory, ui: ProjectUi): ProjectHistory {
+  if (history.present.ui === ui) return history;
+  const withUi = (project: Project): Project => ({ ...project, ui });
+  return { ...history, present: withUi(history.present), past: history.past.map(withUi), future: history.future.map(withUi) };
 }
 
 export const canUndo = (history: ProjectHistory): boolean => history.past.length > 0;

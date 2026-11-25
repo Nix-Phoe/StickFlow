@@ -3,6 +3,7 @@
 import { DEFAULT_FORMAT } from '../core/formats';
 import type { Character, Keyframe, Project, Shape, Vec2 } from '../core/types';
 import { createDefaultSkeleton, sortSkeleton } from '../model/skeleton';
+import { DEFAULT_PROJECT_UI } from '../model/ai-groups';
 
 export const ORIGIN: Vec2 = { x: 0, y: 0 };
 export const testSkeleton = sortSkeleton(createDefaultSkeleton());
@@ -49,6 +50,7 @@ export function testProject(overrides: Partial<Project> = {}): Project {
     keyframes: [testFrame('f1'), testFrame('f2')],
     environment: { background: null, shapes: [], drawing: { tiles: {} } },
     recentColors: [],
+    ui: DEFAULT_PROJECT_UI,
     ai: {
       smoothing: { enabled: true, intensity: 3, curve: 'smooth' },
       loop: { enabled: false, repeatCount: 3, infinite: false, transitionFrames: 4 },

@@ -12,6 +12,7 @@ import {
   HISTORY_LIMIT,
   redo,
   undo,
+  updateUi,
   type ProjectChange,
   type ProjectHistory,
 } from '.';
@@ -369,5 +370,28 @@ describe('applyChange: arrière-plan (v2.1)', () => {
     const twice = apply(once, drag('g2', 1), 100_200, 50);
     expect(twice.present.environment.background).toMatchObject({ zoom: 2.8 });
     expect(undo(twice).present.environment.background).toMatchObject({ zoom: 1.8 });
+  });
+});
+
+describe('updateUi : repli des images IA (v2.3), hors historique', () => {
+  it('change l’état d’affichage de tous les instantanés, sans étape d’annulation', () => {
+    let history = createHistory(project());
+    history = applyChange(history, { type: 'setFps', fps: 24 }, 0);
+    const ui = { aiGroupsDefault: 'expanded' as const, collapsedAiGroups: { f1: true } };
+    const next = updateUi(history, ui);
+    expect(next.present.ui).toBe(ui);
+    expect(next.past.length).toBe(history.past.length);
+    expect(undo(next).present.ui).toBe(ui);
+    expect(undo(next).present.fps).toBe(12);
+  });
+
+  it('rend le même historique si rien ne change', () => {
+    const history = createHistory(project());
+    expect(updateUi(history, history.present.ui)).toBe(history);
+  });
+
+  it('donne un état par défaut à un Projet qui n’en a pas', () => {
+    const { ui: _ui, ...old } = project();
+    expect(createHistory(old as ReturnType<typeof project>).present.ui).toEqual({ aiGroupsDefault: 'collapsed', collapsedAiGroups: {} });
   });
 });

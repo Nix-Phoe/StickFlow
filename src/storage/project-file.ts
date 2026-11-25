@@ -26,12 +26,13 @@ import {
   type Vec2,
 } from '../core/types';
 import { normalizeFormat, type VideoFormat } from '../core/formats';
+import { normalizeProjectUi, pruneProjectUi } from '../model/ai-groups';
 import { normalizeHex } from '../model/color';
 import { SkeletonError, sortSkeleton } from '../model/skeleton';
 import { migrateProject } from './migrate';
 
 export const PROJECT_FILE_FORMAT = 'stickflow-project';
-export const PROJECT_FILE_VERSION = 4;
+export const PROJECT_FILE_VERSION = 5;
 
 export interface ProjectFile {
   format: typeof PROJECT_FILE_FORMAT;
@@ -45,10 +46,12 @@ export class ProjectFileError extends Error {
 
 export function toProjectFile(project: Project): ProjectFile {
   const { name, fps, format, characters, keyframes, environment, recentColors, ai } = project;
+  // L'état d'un groupe dont l'image clé a disparu (annulée, supprimée) n'est pas enregistré.
+  const ui = pruneProjectUi(project.ui, keyframes.map((k) => k.id));
   return {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_VERSION,
-    project: { name, fps, format, characters, keyframes, environment, recentColors, ai },
+    project: { name, fps, format, characters, keyframes, environment, recentColors, ai, ui },
   };
 }
 
@@ -72,6 +75,8 @@ export function fromProjectFile(data: unknown): Project {
     environment: readEnvironment(project.environment),
     recentColors: array(project.recentColors, 'couleurs récentes').map((c) => color(c, 'couleur récente')),
     ai: { smoothing: readSmoothing(ai.smoothing), loop: readLoop(ai.loop) },
+    // Affichage seulement : une valeur abîmée revient aux valeurs par défaut, sans refuser le fichier.
+    ui: normalizeProjectUi(project.ui),
   };
 }
 

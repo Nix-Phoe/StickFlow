@@ -42,11 +42,24 @@ type Editable = { project: Record<string, unknown> & { keyframes: unknown[]; cha
 const editable = (): Editable => reread(toProjectFile(project)) as Editable;
 
 describe('toProjectFile', () => {
-  it('tags the file with its format and version 4', () => {
+  it('tags the file with its format and version 5', () => {
     const file = toProjectFile(project);
     expect(file.format).toBe(PROJECT_FILE_FORMAT);
-    expect(file.version).toBe(4);
-    expect(PROJECT_FILE_VERSION).toBe(4);
+    expect(file.version).toBe(5);
+    expect(PROJECT_FILE_VERSION).toBe(5);
+  });
+
+  it('keeps the AI frame groups state, without groups whose keyframe is gone', () => {
+    const ui = { aiGroupsDefault: 'expanded' as const, collapsedAiGroups: { [project.keyframes[0]?.id ?? '']: true, gone: false } };
+    const file = toProjectFile({ ...project, ui });
+    expect(file.project.ui).toEqual({ aiGroupsDefault: 'expanded', collapsedAiGroups: { [project.keyframes[0]?.id ?? '']: true } });
+    expect(fromProjectFile(JSON.parse(JSON.stringify(file))).ui).toEqual(file.project.ui);
+  });
+
+  it('reads a damaged display state as the default one instead of refusing the file', () => {
+    const file = JSON.parse(JSON.stringify(toProjectFile(project)));
+    file.project.ui = 'oops';
+    expect(fromProjectFile(file).ui).toEqual({ aiGroupsDefault: 'collapsed', collapsedAiGroups: {} });
   });
 
   it('only stores keyframes, never generated frames', () => {
@@ -59,6 +72,7 @@ describe('toProjectFile', () => {
       'keyframes',
       'name',
       'recentColors',
+      'ui',
     ]);
   });
 });

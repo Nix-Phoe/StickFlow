@@ -4,6 +4,7 @@ import type { VideoFormat } from '../core/formats';
 import { createId } from '../core/id';
 import { clamp, LIMITS, type Project } from '../core/types';
 import { createCharacter } from './character';
+import { DEFAULT_PROJECT_UI } from './ai-groups';
 
 export interface NewProjectOptions {
   name: string;
@@ -39,6 +40,7 @@ function blankProject(characterName: string): Project {
     keyframes: [{ id: createId(), poses: { [character.id]: { pose: {}, rootPosition: { x: 0, y: 0 } } } }],
     environment: { background: null, shapes: [], drawing: { tiles: {} } },
     recentColors: [],
+    ui: DEFAULT_PROJECT_UI,
     ai: {
       smoothing: { enabled: true, intensity: 3, curve: 'smooth' },
       loop: { enabled: false, repeatCount: 3, infinite: true, transitionFrames: 4 },

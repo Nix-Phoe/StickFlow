@@ -240,6 +240,17 @@ export interface AiSettings {
   loop: LoopSettings;
 }
 
+/**
+ * État d'affichage enregistré avec le Projet (v2.3), hors historique : replier ou déplier n'est
+ * pas une étape d'annulation. Le zoom et la position de la vue n'y sont pas (Session).
+ */
+export interface ProjectUi {
+  /** État propre d'un groupe d'images IA, indexé par l'id de l'image clé qui le précède. */
+  collapsedAiGroups: Record<string, boolean>;
+  /** État des groupes qui n'en ont pas de propre. */
+  aiGroupsDefault: 'collapsed' | 'expanded';
+}
+
 export interface Project {
   name: string;
   /** 1 à 60. */
@@ -253,6 +264,8 @@ export interface Project {
   /** 8 dernières couleurs utilisées, la plus récente en premier. */
   recentColors: string[];
   ai: AiSettings;
+  /** Repli des images IA dans la timeline (v2.3, fichier version 5). */
+  ui: ProjectUi;
 }
 
 /**

@@ -4,6 +4,7 @@ import { DEFAULT_FORMAT } from '../core/formats';
 import type { Character, Keyframe, LoopSettings, Project, SkeletonNode, SmoothingSettings } from '../core/types';
 import { catmullRom } from './interpolation';
 import { deriveSequence } from './sequence';
+import { DEFAULT_PROJECT_UI } from './ai-groups';
 
 const skeleton: SkeletonNode[] = [
   { id: 'root', parentId: null, length: 0, angle: 0, shape: 'segment' },
@@ -41,6 +42,7 @@ function project(
     keyframes,
     environment: { background: null, shapes: [], drawing: { tiles: {} } },
     recentColors: [],
+    ui: DEFAULT_PROJECT_UI,
     ai: {
       smoothing: { enabled: true, intensity: 3, curve: 'linear', ...smoothing },
       loop: { enabled: false, repeatCount: 3, infinite: false, transitionFrames: 4, ...loop },

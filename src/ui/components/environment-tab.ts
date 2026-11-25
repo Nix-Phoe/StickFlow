@@ -1,6 +1,6 @@
 import '../styles/components/environment-tab.css';
 
-import { aspectRatio } from '../../core/formats';
+import { aspectRatio, ratioLabel } from '../../core/formats';
 import { DRAWING_TOOLS, LIMITS, SHAPE_TOOLS, type Shape, type ToolId, type ToolSettings } from '../../core/types';
 import type { Component, ComponentContext } from '../component';
 import { createColorPicker } from '../controls/color-picker';
@@ -12,6 +12,8 @@ import { icon } from '../icons';
 import { strings } from '../strings';
 import { backgroundKind, createBackgroundPage } from './background/background-page';
 import { paintPreview, type BackgroundPreviewSource } from './background/context';
+import type { DrawingImage } from '../../render/canvas2d';
+import { createStageSizePage } from './stage-size/stage-size-page';
 
 const t = strings.environment;
 type Style = 'outline' | 'filled';
@@ -19,6 +21,8 @@ type Style = 'outline' | 'filled';
 /** Arrière-plan de la scène (v2.1) : aperçu composé et disponibilité de la recherche d'images. */
 export interface EnvironmentTabOptions {
   preview: BackgroundPreviewSource;
+  /** Calque de dessin affiché (aperçu de la taille de la scène, v2.3). */
+  drawing: () => DrawingImage | null;
   stockConfigured: boolean;
   stockSearch: boolean;
 }
@@ -41,9 +45,18 @@ export function createEnvironmentTab({ bus, store }: ComponentContext, options: 
     icon('forward', 'icon background-row__chevron'),
   ]);
   backgroundRow.addEventListener('click', () => bus.emit('background:open', { open: true }));
+  // Taille de la scène (v2.3), juste sous l'arrière-plan.
+  const stageSizeValue = h('span', { class: 'background-row__kind' });
+  const stageSizeRow = h('button', { type: 'button', class: 'background-row stage-size-row', 'data-action': 'stageSize:open', 'aria-label': strings.stageSize.open }, [
+    h('span', { class: 'stage-size-row__icon', 'aria-hidden': 'true' }, [icon('stageSize')]),
+    h('span', { class: 'background-row__text' }, [h('span', { class: 'background-row__label' }, [strings.stageSize.row]), stageSizeValue]),
+    icon('forward', 'icon background-row__chevron'),
+  ]);
+  stageSizeRow.addEventListener('click', () => bus.emit('stageSize:open', { open: true }));
   const backgroundSection = h('section', { class: 'environment-tab__background', 'aria-labelledby': 'environment-background' }, [
     h('h3', { class: 'editor-panel__section-title', id: 'environment-background' }, [strings.background.section]),
     backgroundRow,
+    stageSizeRow,
   ]);
   const paintRow = (): void => {
     rowThumb.parentElement?.style.setProperty('--preview-ratio', String(aspectRatio(store.state.project.present.format)));
@@ -207,26 +220,47 @@ export function createEnvironmentTab({ bus, store }: ComponentContext, options: 
     settings.querySelector('.group')?.toggleAttribute('hidden', tool === 'select' && !shape);
   }
 
-  // Pile de pages : la page principale, et la sous-page « Arrière-plan » qui glisse par-dessus.
+  // Pile de pages : la page principale, et les sous-pages « Arrière-plan » et « Taille de la scène »
+  // (v2.3) qui glissent par-dessus.
   const mainPage = h('div', { class: 'panel-stack__page' }, [backgroundSection, tools, settings]);
   const subPage = h('div', { class: 'panel-stack__page panel-stack__page--sub' });
   backgroundPage.mount(subPage);
-  const root = h('div', { class: 'environment-tab panel-stack' }, [mainPage, subPage]);
+  const stagePage = h('div', { class: 'panel-stack__page panel-stack__page--sub' });
+  const stageSizePage = createStageSizePage({ bus, store }, { drawing: options.drawing });
+  stageSizePage.mount(stagePage);
+  const root = h('div', { class: 'environment-tab panel-stack' }, [mainPage, subPage, stagePage]);
+  type Page = 'main' | 'background' | 'stage';
+  const pages: Record<Page, HTMLElement> = { main: mainPage, background: subPage, stage: stagePage };
+  const currentPage = (): Page => (store.state.session.stageSizePage ? 'stage' : store.state.session.backgroundPage.open ? 'background' : 'main');
 
-  function showPage(open: boolean, moveFocus: boolean): void {
-    root.dataset.page = open ? 'background' : 'main';
-    mainPage.inert = open;
-    subPage.inert = !open;
+  function showPage(moveFocus: boolean): void {
+    const previous = root.dataset.page as Page | undefined;
+    const page = currentPage();
+    if (previous === page && moveFocus) return;
+    root.dataset.page = page;
+    for (const [name, element] of Object.entries(pages)) {
+      element.inert = name !== page;
+      element.classList.toggle('is-current', name === page);
+    }
     if (!moveFocus) return;
-    if (open) subPage.querySelector<HTMLElement>('.background-page__back')?.focus();
-    else backgroundRow.focus();
+    if (page !== 'main') pages[page].querySelector<HTMLElement>('.background-page__back')?.focus();
+    else (previous === 'stage' ? stageSizeRow : backgroundRow).focus();
   }
-  showPage(store.state.session.backgroundPage.open, false);
+  showPage(false);
 
   cleanups.push(
     () => backgroundPage.destroy(),
+    () => stageSizePage.destroy(),
     options.preview.onChange(paintRow),
-    store.watch((s) => s.session.backgroundPage.open, (open) => showPage(open, true)),
+    store.watch((s) => s.session.backgroundPage.open, () => showPage(true)),
+    store.watch((s) => s.session.stageSizePage, () => showPage(true)),
+    store.watch(
+      (s) => s.project.present.format,
+      (format) => {
+        stageSizeValue.textContent = strings.stageSize.summary(format.width, format.height, ratioLabel(format));
+        stageSizeRow.setAttribute('aria-label', `${strings.stageSize.open} (${stageSizeValue.textContent})`);
+      },
+    ),
     store.watch(
       (s) => s.project.present.environment.background,
       (background) => {

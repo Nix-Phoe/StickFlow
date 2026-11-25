@@ -86,8 +86,7 @@
 }
 
 /* La page inactive sort du flux : le panneau prend la hauteur de la page affichée seulement. */
-.panel-stack[data-page="main"] .panel-stack__page--sub,
-.panel-stack[data-page="background"] .panel-stack__page:not(.panel-stack__page--sub) {
+.panel-stack[data-page] .panel-stack__page:not(.is-current) {
   position: absolute;
   inset: 0 0 auto;
   visibility: hidden;
@@ -97,12 +96,12 @@
     visibility 0s linear var(--duration-base);
 }
 
-.panel-stack[data-page="main"] .panel-stack__page--sub {
+.panel-stack[data-page] .panel-stack__page--sub:not(.is-current) {
   transform: translateX(100%);
 }
 
 /* Comme sur iOS, la page quittée glisse un peu à gauche (parallaxe). */
-.panel-stack[data-page="background"] .panel-stack__page:not(.panel-stack__page--sub) {
+.panel-stack[data-page]:not([data-page="main"]) .panel-stack__page:not(.panel-stack__page--sub) {
   opacity: 0;
   transform: translateX(var(--page-slide-parallax));
 }
@@ -178,4 +177,17 @@
 .background-row__chevron {
   flex: none;
   color: var(--color-label-tertiary);
+}
+
+/* ---------- Ligne « Taille de la scène » (v2.3) ---------- */
+.stage-size-row {
+  margin-top: var(--space-1);
+}
+
+.stage-size-row__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--background-row-thumb-width);
+  color: var(--color-accent);
 }

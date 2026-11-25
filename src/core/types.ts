@@ -338,8 +338,13 @@ export const LIMITS = {
   loopTransitionFrames: { min: 1, max: 12 },
   projectNameLength: 80,
   characterNameLength: 40,
-  /** Taille d'un personnage : 50 % à 200 %. */
+  /** Taille d'un personnage proposée par le curseur : 50 % à 200 %. */
   characterScale: { min: 0.5, max: 2 },
+  /**
+   * Taille qu'un personnage peut prendre (v2.3) : plus large que le curseur, pour qu'un changement
+   * de taille de la scène garde la taille du contenu en pixels.
+   */
+  characterScaleRange: { min: 0.1, max: 8 },
   recentColors: 8,
   /** Zones de couleur par partie. */
   bandsPerPart: 4,

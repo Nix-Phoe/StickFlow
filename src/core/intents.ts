@@ -158,6 +158,8 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('background:set', ({ background, gesture }) => change({ type: 'setBackground', background, gesture })),
     bus.on('background:update', ({ changes, gesture }) => change({ type: 'updateBackground', changes, gesture })),
     bus.on('background:remove', () => change({ type: 'setBackground', background: null })),
+    // Taille de la scène (v2.3) : format, contenu et calque de dessin en une seule étape d'annulation.
+    bus.on('stage:transform', ({ format, transform, tiles }) => change({ type: 'transformStage', format, transform, tiles })),
 
     bus.on('aiGroup:toggle', ({ groupId, collapsed }) => fold((ui) => withGroupState(ui, groupId, collapsed))),
     bus.on('aiGroups:toggleAll', ({ collapsed }) => fold((ui) => withAllGroups(ui, collapsed))),
@@ -204,10 +206,14 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
       setSession((s) => ({
         ...s,
         backgroundPage: { open, tab: tab ?? s.backgroundPage.tab },
+        stageSizePage: open ? false : s.stageSizePage,
         assetImport: open ? s.assetImport : { status: 'idle', error: null },
       })),
     ),
     bus.on('asset:error', ({ code }) => setSession({ assetImport: { status: 'error', error: code } })),
+    bus.on('stageSize:open', ({ open }) =>
+      setSession((s) => ({ ...s, stageSizePage: open, backgroundPage: open ? { ...s.backgroundPage, open: false } : s.backgroundPage })),
+    ),
     bus.on('tool:select', ({ tool }) => setSession({ tool })),
     bus.on('tool:settings', (settings) => setSession((s) => ({ ...s, toolSettings: { ...s.toolSettings, ...settings } }))),
     bus.on('eyedropper:start', () => setSession({ eyedropper: true })),

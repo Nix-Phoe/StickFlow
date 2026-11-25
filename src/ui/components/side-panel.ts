@@ -11,7 +11,6 @@ import {
 } from '../../core/types';
 import type { Component, ComponentContext } from '../component';
 import { outOfFrame } from '../../model/format-fit';
-import { createFormatPicker } from '../controls/format-picker';
 import { createIconButton } from '../controls/icon-button';
 import { createSegmented } from '../controls/segmented';
 import { createSlider } from '../controls/slider';
@@ -20,6 +19,7 @@ import { createSwitch } from '../controls/switch';
 import { DRAWER_MEDIA_QUERY, h, ids, type Child } from '../dom';
 import { icon, type IconName } from '../icons';
 import { logo } from '../logo';
+import { formatBadge } from '../format';
 import { strings } from '../strings';
 
 const t = strings.panel;
@@ -237,16 +237,21 @@ export function createSidePanel({ bus, store }: ComponentContext): Component {
   ]);
 
   // ---------- Format de la vidéo ----------
-  const formatPicker = createFormatPicker({
-    name: 'project-format',
-    label: strings.formats.label,
-    action: 'project:format:change',
-    value: store.state.project.present.format,
-    layout: 'tiles',
-    onChange: (format) => bus.emit('project:format:change', { format }),
+  // Une seule façon de changer la taille (v2.3) : la sous-page « Taille de la scène » de l'onglet
+  // Environnement, avec son point d'ancrage et l'adaptation du contenu.
+  const formatValue = h('span', { class: 'side-panel__format-value' });
+  const formatButton = h('button', { type: 'button', class: 'side-panel__format-row', 'data-action': 'stageSize:open' }, [
+    h('span', { class: 'side-panel__format-text' }, [h('span', { class: 'group__label' }, [strings.stageSize.row]), formatValue]),
+    icon('forward', 'icon side-panel__format-chevron'),
+  ]);
+  formatButton.addEventListener('click', () => {
+    bus.emit('ui:drawer:toggle', { open: false });
+    bus.emit('editMode:change', { mode: 'environment' });
+    bus.emit('panel:toggle', { open: true });
+    bus.emit('stageSize:open', { open: true });
   });
   const formatWarning = h('p', { class: 'side-panel__warning', role: 'status', 'aria-live': 'polite' });
-  const formatGroup = h('div', { class: 'group side-panel__format' }, [formatPicker.element, formatWarning]);
+  const formatGroup = h('div', { class: 'group side-panel__format' }, [formatButton, formatWarning]);
 
   const body = h('div', { class: 'side-panel__body' }, [
     section('section-ai', t.aiSection, [smoothingGroup, loopGroup]),
@@ -341,7 +346,13 @@ export function createSidePanel({ bus, store }: ComponentContext): Component {
       },
     ),
     store.watch((s) => s.project.present.fps, (fps) => fpsStepper.setValue(fps)),
-    store.watch((s) => s.project.present.format, (format) => formatPicker.setValue(format)),
+    store.watch(
+      (s) => s.project.present.format,
+      (format) => {
+        formatValue.textContent = `${formatBadge(format)} · ${strings.formats.size(format.width, format.height)}`;
+        formatButton.setAttribute('aria-label', `${strings.stageSize.open} (${formatValue.textContent})`);
+      },
+    ),
     // Des personnages ou des formes qui dépassent du cadre ne seront pas (entièrement) exportés.
     store.watch(
       (s) => s.project.present,

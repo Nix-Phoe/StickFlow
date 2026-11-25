@@ -3,6 +3,7 @@ import type { HomeSheet, Preferences, ProjectSort, ProjectView } from './home-st
 import type { Route } from './router';
 import type { PartialPaintSettings, ViewOptions } from './session';
 import type { BackgroundPatch } from '../model/background';
+import type { StageAnchor, StageTransform } from '../model/stage-resize';
 import type { BackgroundTab } from './session';
 import type {
   AssetErrorCode,
@@ -216,6 +217,14 @@ export interface AppEvents {
   /** « Zoomer sur la sélection » (personnage ou forme ; sans sélection : ajuster). */
   'view:selection': void;
   'view:options': Partial<ViewOptions>;
+  /** Sous-page « Taille de la scène » de l'onglet Environnement (v2.3, Session). */
+  'stageSize:open': { open: boolean };
+  /** Change la taille de la scène : nouveau format, point d'ancrage, contenu adapté ou non (annulable). */
+  'stage:resize': { format: VideoFormat; anchor: StageAnchor; fitContent: boolean };
+  /** « Recentrer le contenu » : centre le contenu dans la scène (annulable). */
+  'stage:recenter': void;
+  /** Changement prêt (calque de dessin déjà transformé) : une seule étape d'annulation. */
+  'stage:transform': { format: VideoFormat; transform: StageTransform; tiles?: Record<string, string> };
 }
 
 export type AppEventName = keyof AppEvents;

@@ -19,6 +19,8 @@ export interface FormatPickerOptions {
   value: VideoFormat;
   /** `list` : une ligne par format (nom et résolution) ; `tiles` : vignettes compactes. */
   layout?: 'list' | 'tiles';
+  /** `false` : pas de champs largeur × hauteur (la taille de la scène a les siens, v2.3). */
+  customInputs?: boolean;
   onChange: (format: VideoFormat) => void;
 }
 
@@ -114,7 +116,7 @@ export function createFormatPicker(options: FormatPickerOptions): FormatPickerCo
     current = format;
     const radio = radios.get(format.preset);
     if (radio) radio.checked = true;
-    custom.hidden = format.preset !== 'custom';
+    custom.hidden = format.preset !== 'custom' || options.customInputs === false;
     if (customFrame && format.preset === 'custom') sizeFrame(customFrame, format);
     if (document.activeElement !== widthInput) widthInput.value = String(format.width);
     if (document.activeElement !== heightInput) heightInput.value = String(format.height);

@@ -19,6 +19,7 @@ import {
 import { normalizeProjectUi } from '../ai-groups';
 import { mergeBackground, normalizeBackground, type BackgroundPatch } from '../background';
 import { createCharacter, DUPLICATE_OFFSET, placeNewCharacter } from '../character';
+import { applyStageTransform, isIdentity, type StageTransform } from '../stage-resize';
 import { normalizeBands } from '../color-bands';
 import { normalizeHex } from '../color';
 
@@ -67,7 +68,13 @@ export type ProjectChange =
   /** Arrière-plan (v2.1) ; `null` = celui du thème. `gesture` : un glisser de slider forme une seule étape. */
   | { type: 'setBackground'; background: Background | null; gesture?: string }
   /** Réglages de l'arrière-plan actuel (angle du dégradé, cadrage et effets de l'image…). */
-  | { type: 'updateBackground'; changes: BackgroundPatch; gesture?: string };
+  | { type: 'updateBackground'; changes: BackgroundPatch; gesture?: string }
+  /**
+   * Taille de la scène (v2.3) : nouveau format, contenu déplacé et mis à l'échelle (`transform`), et
+   * calque de dessin transformé de même (`tiles` : toutes ses tuiles ; absent = calque inchangé).
+   * Aussi « Recentrer le contenu » (même format, simple déplacement).
+   */
+  | { type: 'transformStage'; format: VideoFormat; transform: StageTransform; tiles?: Record<string, string> };
 
 /** Réglages qui basculent : chaque bascule est une étape d'annulation à part. */
 const TOGGLES: ReadonlySet<string> = new Set(['enabled', 'curve', 'infinite']);
@@ -107,6 +114,7 @@ export function coalesceKey(change: ProjectChange): string | null {
     case 'updateBackground':
       return change.gesture ? `background:${change.gesture}` : null;
     case 'setFormat':
+    case 'transformStage':
     case 'deleteKeyframe':
     case 'addCharacter':
     case 'duplicateCharacter':
@@ -310,6 +318,14 @@ export function applyToProject(project: Project, change: ProjectChange): Project
       const background = merged ? normalizeBackground(merged) : null;
       return background ? withBackground(project, background) : project;
     }
+    case 'transformStage': {
+      const format = normalizeFormat(change.format);
+      const sameSize = sameFormat(format, project.format);
+      if (sameSize && isIdentity(change.transform) && !change.tiles) return project;
+      const moved = applyStageTransform(project, change.transform);
+      const drawing = change.tiles ? { tiles: { ...change.tiles } } : moved.environment.drawing;
+      return { ...moved, format: sameSize ? project.format : format, environment: { ...moved.environment, drawing } };
+    }
   }
 }
 
@@ -329,7 +345,7 @@ export function normalizeProject(project: Project): Project {
       ...c,
       appearance: {
         ...c.appearance,
-        scale: toScale(c.appearance.scale, 1),
+        scale: toStoredScale(c.appearance.scale, 1),
         segmentBands: normalizeBandMap(c, c.appearance.segmentBands ?? {}),
       },
     }),
@@ -454,10 +470,16 @@ function toLimit(value: number, limit: { min: number; max: number }, fallback: n
   return Number.isFinite(value) ? clamp(Math.round(value), limit.min, limit.max) : fallback;
 }
 
-/** Taille ramenée entre 50 et 200 %, au centième. */
+/** Taille ramenée entre 50 et 200 % (curseur), au centième. */
 function toScale(value: number, fallback: number): number {
   const { min, max } = LIMITS.characterScale;
   return Number.isFinite(value) ? clamp(Math.round(value * 100) / 100, min, max) : fallback;
+}
+
+/** Taille d'un projet relu : celle qu'un changement de taille de la scène peut donner (10 à 800 %, v2.3). */
+function toStoredScale(value: number, fallback: number): number {
+  const { min, max } = LIMITS.characterScaleRange;
+  return Number.isFinite(value) ? clamp(Math.round(value * 1000) / 1000, min, max) : fallback;
 }
 
 /** Mêmes clés et mêmes valeurs (comparaison superficielle). */

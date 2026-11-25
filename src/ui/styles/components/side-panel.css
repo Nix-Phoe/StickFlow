@@ -333,3 +333,39 @@
     gap: var(--space-1);
   }
 }
+
+/* Taille de la scène (v2.3) : une ligne qui ouvre la sous-page de l'onglet Environnement. */
+.side-panel__format-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-label);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.side-panel__format-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.side-panel__format-value {
+  color: var(--color-label-tertiary);
+  font-size: var(--font-size-footnote);
+  font-variant-numeric: tabular-nums;
+}
+
+.side-panel__format-chevron {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--color-label-tertiary);
+}

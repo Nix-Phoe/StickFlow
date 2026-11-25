@@ -2,6 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { DEFAULT_FORMAT, presetFormat } from '../../core/formats';
 import { LIMITS } from '../../core/types';
 import { ORIGIN, testCharacter, testFrame, testProject, testShape } from '../../test/fixtures';
 import {
@@ -54,10 +55,11 @@ describe('invariants (createHistory)', () => {
 
   it('clamps the scale and keeps at most 8 recent colours', () => {
     const { present } = start({
-      characters: [testCharacter('c1', { appearance: { scale: 9, defaultColor: null, segmentColors: {}, segmentBands: {} } })],
+      characters: [testCharacter('c1', { appearance: { scale: 99, defaultColor: null, segmentColors: {}, segmentBands: {} } })],
       recentColors: Array.from({ length: 12 }, (_, i) => `#00000${i % 10}`),
     });
-    expect(present.characters[0]?.appearance.scale).toBe(LIMITS.characterScale.max);
+    // Un projet relu garde la taille donnée par un changement de taille de la scène (v2.3), dans ses bornes.
+    expect(present.characters[0]?.appearance.scale).toBe(LIMITS.characterScaleRange.max);
     expect(present.recentColors).toHaveLength(LIMITS.recentColors);
   });
 });
@@ -386,5 +388,34 @@ describe('recordRecentColor', () => {
   it('ignores invalid colours', () => {
     const history = start();
     expect(recordRecentColor(history, 'nope')).toBe(history);
+  });
+});
+
+describe('transformStage : taille de la scène (v2.3)', () => {
+  const resized = () =>
+    apply(start({ environment: { background: null, shapes: [testShape('s', { x: 10, y: 0 })], drawing: { tiles: { '0,0': 'data:a' } } } }), [
+      {
+        type: 'transformStage',
+        format: presetFormat('square'),
+        transform: { scale: 0.5, offset: { x: 20, y: 0 } },
+        tiles: { '1,1': 'data:b' },
+      },
+    ]);
+
+  it('changes the format, moves and scales the content and replaces the drawing, in one undo step', () => {
+    const history = resized();
+    expect(history.present.format).toEqual(presetFormat('square'));
+    expect(history.present.environment.shapes[0]).toMatchObject({ x: 25, width: 20 });
+    expect(history.present.characters[0]?.appearance.scale).toBe(0.5);
+    expect(history.present.environment.drawing.tiles).toEqual({ '1,1': 'data:b' });
+    const back = undo(history).present;
+    expect(back.format).toEqual(DEFAULT_FORMAT);
+    expect(back.environment.drawing.tiles).toEqual({ '0,0': 'data:a' });
+  });
+
+  it('keeps the drawing when no new tiles are given, and does nothing without any change', () => {
+    const history = start();
+    const same = apply(history, [{ type: 'transformStage', format: DEFAULT_FORMAT, transform: { scale: 1, offset: { x: 0, y: 0 } } }]);
+    expect(same).toBe(history);
   });
 });

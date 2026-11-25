@@ -93,6 +93,8 @@ export interface Session {
   exportProgress: number | null;
   /** Sous-page « Arrière-plan » du panneau Environnement (v2.1). */
   backgroundPage: { open: boolean; tab: BackgroundTab };
+  /** Sous-page « Taille de la scène » du panneau Environnement (v2.3). */
+  stageSizePage: boolean;
   assetImport: AssetImportState;
   /** Images récemment appliquées (magasin d'assets), les plus récentes d'abord. */
   recentAssets: AssetSummary[];
@@ -137,6 +139,7 @@ export function createSession(): Session {
     notice: null,
     exportProgress: null,
     backgroundPage: { open: false, tab: 'color' },
+    stageSizePage: false,
     assetImport: { status: 'idle', error: null },
     recentAssets: [],
     stock: EMPTY_STOCK,

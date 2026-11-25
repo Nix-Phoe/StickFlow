@@ -175,6 +175,8 @@
   --ai-handle-width: 28px;
   /* Menu du contrôle de zoom (v2.3). */
   --zoom-menu-width: 300px;
+  /* Aperçu avant / après de la taille de la scène (v2.3). */
+  --stage-size-preview-height: 96px;
   --grid-size: 24px;
   --grid-major-size: 96px;
   /* Arrière-plan (v2.1) : ligne de l'onglet Environnement, sous-page, grilles. */

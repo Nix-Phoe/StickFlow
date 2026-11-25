@@ -21,6 +21,8 @@ import { connectExporter } from '../export';
 import { connectCharacterManipulation, connectShapeManipulation } from '../interaction';
 import { connectAiGroupReveal } from '../interaction/ai-group-reveal';
 import { connectViewNavigation } from '../interaction/view-navigation';
+import { transformDrawing } from '../drawing/transform-drawing';
+import { connectStageResizer } from '../environment/stage-resizer';
 import { connectStageView } from '../render';
 import type { DrawingImage } from '../render/canvas2d';
 import { projectThumbnail } from '../render/thumbnail';
@@ -103,6 +105,8 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
       connectShapeManipulation(context),
       connectAiGroupReveal(context),
       connectViewNavigation(context),
+      // Taille de la scène (v2.3) : le calque de dessin suit le contenu.
+      connectStageResizer({ bus, store: editorStore, transformDrawing: (transform) => transformDrawing(drawing.canvas, transform) }),
       connectDrawingTool({ bus, store: editorStore, surface: drawing }),
       connectPlayer(context),
       storage.disconnect,
@@ -169,7 +173,15 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     // Les onglets du panneau flottant se montent dans les emplacements qu'il a créés.
     const tabs: Array<[Component, string]> = [
       [createCharactersTab(context), ids.charactersTab],
-      [createEnvironmentTab(context, { preview: background, stockConfigured: stockClient.configured, stockSearch: stockClient.searchEnabled }), ids.environmentTab],
+      [
+        createEnvironmentTab(context, {
+          preview: background,
+          drawing: drawingImage,
+          stockConfigured: stockClient.configured,
+          stockSearch: stockClient.searchEnabled,
+        }),
+        ids.environmentTab,
+      ],
     ];
     for (const [component, slotId] of tabs) {
       const slot = root.querySelector<HTMLElement>(`#${slotId}`);

@@ -56,6 +56,10 @@ export interface AppEvents {
   'playback:speed:change': { speed: PlaybackSpeed };
 
   'frame:select': { index: number };
+  /** Replie ou déplie un groupe d'images IA dans la timeline (v2.3 ; affichage, hors historique). */
+  'aiGroup:toggle': { groupId: string; collapsed: boolean };
+  /** Replie ou déplie tous les groupes d'images IA. */
+  'aiGroups:toggleAll': { collapsed: boolean };
   /** Insère une copie de la frame active juste après elle. */
   'frame:add': void;
   /** Supprime la frame active (jamais la dernière). */

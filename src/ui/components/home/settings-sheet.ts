@@ -1,4 +1,4 @@
-import { THEMES, type ThemePreference } from '../../../core/home-state';
+import { THEMES, type Preferences, type ThemePreference } from '../../../core/home-state';
 import { LIMITS } from '../../../core/types';
 import type { Component } from '../../component';
 import { createFormatPicker } from '../../controls/format-picker';
@@ -18,7 +18,7 @@ const t = strings.home.settingsSheet;
 export const PUBLIC_PAGES = { privacy: '/confidentialite', about: '/a-propos' } as const;
 
 /**
- * Réglages : thème, format et IPS par défaut des nouveaux projets, vidéos stockées ; protection du
+ * Réglages : thème, format, IPS et images IA (v2.3) des nouveaux projets, vidéos stockées ; protection du
  * stockage, sauvegarde et restauration de tous les projets, pages publiques et version (v2.2).
  */
 export function createSettingsSheet({ bus, store }: HomeContext): Component {
@@ -44,6 +44,13 @@ export function createSettingsSheet({ bus, store }: HomeContext): Component {
     ...LIMITS.fps,
     value: preferences.defaultFps,
     onChange: (value) => bus.emit('settings:change', { defaultFps: value }),
+  });
+  const aiGroups = createSegmented<Preferences['aiGroups']>({
+    label: t.aiGroups,
+    action: 'settings:change',
+    options: (['collapsed', 'expanded'] as const).map((value) => ({ value, label: t.aiGroupsOptions[value] })),
+    value: preferences.aiGroups,
+    onChange: (value) => bus.emit('settings:change', { aiGroups: value }),
   });
   const videosInfo = h('p', { class: 'sheet__label' });
   const clearVideos = h('button', { type: 'button', class: 'button-secondary settings__clear', 'data-action': 'videos:clear' }, [icon('trash'), t.clearVideos]);
@@ -95,6 +102,7 @@ export function createSettingsSheet({ bus, store }: HomeContext): Component {
       h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.theme]), theme.element]),
       h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.defaultFormat]), format.element]),
       h('div', { class: 'sheet__row' }, [h('label', { class: 'sheet__label', for: 'settings-fps' }, [t.defaultFps]), fps.element]),
+      h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.aiGroups]), aiGroups.element, h('p', { class: 'settings__hint' }, [t.aiGroupsHint])]),
       h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.videos]), videosInfo, clearVideos]),
       dataSection,
       appSection,
@@ -113,6 +121,7 @@ export function createSettingsSheet({ bus, store }: HomeContext): Component {
         theme.setValue(value.theme);
         format.setValue(value.defaultFormat);
         fps.setValue(value.defaultFps);
+        aiGroups.setValue(value.aiGroups);
       },
     ),
     store.watch(

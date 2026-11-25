@@ -2,6 +2,15 @@
 
 import {
   Brush,
+  FoldHorizontal,
+  UnfoldHorizontal,
+  ZoomIn,
+  ZoomOut,
+  Hand,
+  Scan,
+  Ratio,
+  Link2,
+  Link2Off,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -162,6 +171,16 @@ const registry = {
   restore: ArchiveRestore,
   document: FileText,
   info: Info,
+  // v2.3 : repli des images IA, zoom de la vue, taille de la scène.
+  collapseAll: FoldHorizontal,
+  expandAll: UnfoldHorizontal,
+  zoomIn: ZoomIn,
+  zoomOut: ZoomOut,
+  hand: Hand,
+  fit: Scan,
+  stageSize: Ratio,
+  ratioLocked: Link2,
+  ratioUnlocked: Link2Off,
 } satisfies Record<string, IconNode>;
 
 export type IconName = keyof typeof registry;

@@ -480,6 +480,9 @@ export const strings = {
       themes: { auto: 'Automatique', light: 'Clair', dark: 'Sombre' } satisfies Record<ThemePreference, string>,
       defaultFormat: 'Format par défaut',
       defaultFps: 'IPS par défaut',
+      aiGroups: 'Images IA dans la timeline',
+      aiGroupsHint: 'Pour les nouveaux projets. Chaque projet garde ensuite son propre choix.',
+      aiGroupsOptions: { collapsed: 'Repliées', expanded: 'Dépliées' },
       videos: 'Vidéos conservées',
       clearVideos: 'Effacer les vidéos stockées',
       noVideos: 'Aucune vidéo conservée.',
@@ -626,7 +629,15 @@ export const strings = {
     title: 'Timeline',
     frames: 'Images de l’animation',
     count: (n: number): string => plural(n, 'image', 'images'),
-    generatedLegend: 'Générée par l’IA',
+    /** Compteur de l'en-tête (v2.3) : « 5 images · 2 clés · 3 IA ». */
+    counts: (total: number, keyframes: number, generated: number): string =>
+      [plural(total, 'image', 'images'), plural(keyframes, 'clé', 'clés'), ...(generated > 0 ? [`${generated} IA`] : [])].join(' · '),
+    aiGroups: 'Images IA',
+    collapseAll: 'Tout replier les images IA',
+    expandAll: 'Tout déplier les images IA',
+    group: (n: number, collapsed: boolean): string =>
+      `${plural(n, 'image générée', 'images générées')} par l’IA, ${collapsed ? (n > 1 ? 'repliées. Déplier' : 'repliée. Déplier') : n > 1 ? 'dépliées. Replier' : 'dépliée. Replier'}`,
+    groupPosition: (position: number, n: number): string => `${position} / ${n}`,
     addFrame: 'Ajouter une image (copie de l’image active)',
     actions: 'Actions sur l’image active',
     copyPose: 'Copier la pose',

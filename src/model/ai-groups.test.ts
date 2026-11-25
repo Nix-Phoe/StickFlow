@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SequenceFrame } from './sequence';
 import {
+  adjacentGroup,
   aiGroupOf,
   aiGroupsOf,
   countFrames,
@@ -9,6 +10,8 @@ import {
   isGroupCollapsed,
   normalizeProjectUi,
   pruneProjectUi,
+  revealFrame,
+  splitGroupState,
   stepVisibleFrame,
   timelineItems,
   withAllGroups,
@@ -138,5 +141,43 @@ describe('stepVisibleFrame', () => {
 describe('countFrames', () => {
   it('compte les images clés et les images IA', () => {
     expect(countFrames(sequence)).toEqual({ total: 9, keyframes: 3, generated: 6 });
+  });
+});
+
+describe('adjacentGroup', () => {
+  it('vise le groupe qui contient l’image', () => {
+    expect(adjacentGroup(sequence, 2, 1)?.id).toBe('a');
+    expect(adjacentGroup(sequence, 2, -1)?.id).toBe('a');
+  });
+
+  it('depuis une image clé, vise le groupe qui la suit (→) ou qui la précède (←)', () => {
+    expect(adjacentGroup(sequence, 4, 1)?.id).toBe('b');
+    expect(adjacentGroup(sequence, 4, -1)?.id).toBe('a');
+    expect(adjacentGroup([key('a'), key('b')], 0, 1)).toBeNull();
+  });
+});
+
+describe('revealFrame', () => {
+  it('déplie le groupe replié qui contient l’image', () => {
+    const ui = { aiGroupsDefault: 'collapsed' as const, collapsedAiGroups: {} };
+    expect(revealFrame(sequence, ui, 6).collapsedAiGroups).toEqual({ b: false });
+  });
+
+  it('ne change rien pour une image visible', () => {
+    const ui = { aiGroupsDefault: 'collapsed' as const, collapsedAiGroups: { b: false } };
+    expect(revealFrame(sequence, ui, 6)).toBe(ui);
+    expect(revealFrame(sequence, ui, 0)).toBe(ui);
+  });
+});
+
+describe('splitGroupState', () => {
+  it('donne à la nouvelle image clé l’état du groupe d’où elle vient', () => {
+    const ui = { aiGroupsDefault: 'collapsed' as const, collapsedAiGroups: { a: false } };
+    expect(splitGroupState(ui, 'a', 'k').collapsedAiGroups).toEqual({ a: false, k: false });
+  });
+
+  it('ne note rien quand le groupe suit la valeur par défaut', () => {
+    const ui = { aiGroupsDefault: 'collapsed' as const, collapsedAiGroups: {} };
+    expect(splitGroupState(ui, 'a', 'k')).toBe(ui);
   });
 });

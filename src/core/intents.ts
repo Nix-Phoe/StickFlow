@@ -2,7 +2,8 @@
 // du Projet (avec l'heure, pour regrouper les gestes), soit une mise à jour de la Session.
 // Les règles vivent dans le module Projet, dans la séquence dérivée et dans session.ts.
 
-import { applyChange, recordRecentColor, redo, undo, type ProjectChange, type ProjectHistory } from '../model/project';
+import { aiGroupOf, isGroupCollapsed, splitGroupState, withAllGroups, withGroupState } from '../model/ai-groups';
+import { applyChange, recordRecentColor, redo, undo, updateUi, type ProjectChange, type ProjectHistory } from '../model/project';
 import { deriveSequence, type SequenceFrame } from '../model/sequence';
 import type { AppEventBus } from './events';
 import { createId } from './id';
@@ -59,6 +60,20 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
       { type: 'insertKeyframe', afterKeyframeId: frame.from, keyframeId, poses: { ...frame.poses, ...poses } },
       { activeFrameId: keyframeId },
     );
+    // Le groupe d'images IA se scinde : la seconde moitié garde son état replié ou déplié.
+    setProject(updateUi(store.state.project, splitGroupState(store.state.project.present.ui, frame.from, keyframeId)));
+  }
+
+  /**
+   * Repli des images IA (hors historique). Si la frame active se retrouve dans un groupe replié, elle
+   * passe à l'image clé qui le précède, pour rester visible.
+   */
+  function fold(next: (ui: ProjectHistory['present']['ui']) => ProjectHistory['present']['ui']): void {
+    const ui = next(store.state.project.present.ui);
+    const active = activeFrame(store.state);
+    const group = active ? aiGroupOf(sequenceOf(store.state), active.index) : null;
+    const hidden = group !== null && isGroupCollapsed(ui, group.id);
+    setProject(updateUi(store.state.project, ui), hidden && group ? { activeFrameId: group.id } : {});
   }
 
   const unsubscribers = [
@@ -140,6 +155,9 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('background:set', ({ background, gesture }) => change({ type: 'setBackground', background, gesture })),
     bus.on('background:update', ({ changes, gesture }) => change({ type: 'updateBackground', changes, gesture })),
     bus.on('background:remove', () => change({ type: 'setBackground', background: null })),
+
+    bus.on('aiGroup:toggle', ({ groupId, collapsed }) => fold((ui) => withGroupState(ui, groupId, collapsed))),
+    bus.on('aiGroups:toggleAll', ({ collapsed }) => fold((ui) => withAllGroups(ui, collapsed))),
 
     // ---------- Session ----------
     bus.on('frame:select', ({ index }) => setSession({ activeFrameId: frameAt(index)?.id ?? null })),

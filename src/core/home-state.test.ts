@@ -75,13 +75,17 @@ describe('normalizePreferences', () => {
   it('starts from the defaults', () => {
     expect(normalizePreferences(undefined)).toEqual(DEFAULT_PREFERENCES);
     expect(normalizePreferences('n’importe quoi')).toEqual(DEFAULT_PREFERENCES);
-    expect(DEFAULT_PREFERENCES).toEqual({ sort: 'modified', view: 'grid', theme: 'auto', defaultFormat: DEFAULT_FORMAT, defaultFps: 12, installInviteDismissed: false });
+    expect(DEFAULT_PREFERENCES).toEqual({ sort: 'modified', view: 'grid', theme: 'auto', defaultFormat: DEFAULT_FORMAT, defaultFps: 12, installInviteDismissed: false, aiGroups: 'collapsed' });
   });
 
   it('keeps the valid choices and replaces the others', () => {
     expect(
-      normalizePreferences({ sort: 'za', view: 'list', theme: 'neon', defaultFormat: { preset: 'square', width: 1, height: 1 }, defaultFps: 500, installInviteDismissed: 'oui' }),
-    ).toEqual({ sort: 'za', view: 'list', theme: 'auto', defaultFormat: presetFormat('square'), defaultFps: 60, installInviteDismissed: false });
+      normalizePreferences({ sort: 'za', view: 'list', theme: 'neon', defaultFormat: { preset: 'square', width: 1, height: 1 }, defaultFps: 500, installInviteDismissed: 'oui', aiGroups: 'ouvert' }),
+    ).toEqual({ sort: 'za', view: 'list', theme: 'auto', defaultFormat: presetFormat('square'), defaultFps: 60, installInviteDismissed: false, aiGroups: 'collapsed' });
+  });
+
+  it('remembers how new projects show their AI frames in the timeline (v2.3)', () => {
+    expect(normalizePreferences({ aiGroups: 'expanded' }).aiGroups).toBe('expanded');
   });
 
   it('remembers that the install invitation was refused for good (v2.2)', () => {

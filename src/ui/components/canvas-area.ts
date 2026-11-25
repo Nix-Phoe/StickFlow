@@ -90,6 +90,8 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
 
   // ---------- Clavier ----------
   canvas.addEventListener('keydown', (event) => {
+    // Alt + flèche replie ou déplie les images IA de la timeline (v2.3).
+    if (event.altKey) return;
     const step = event.shiftKey ? NUDGE_FINE_STEP : NUDGE_STEP;
     switch (event.key) {
       case 'ArrowDown':

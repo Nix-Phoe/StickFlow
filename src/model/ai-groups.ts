@@ -118,6 +118,29 @@ export function stepVisibleFrame(sequence: readonly SequenceFrame[], ui: Project
   return index;
 }
 
+/**
+ * Groupe visé par Alt + flèche depuis la frame `index` : celui qui la contient, sinon (image clé)
+ * celui qui la suit (→, `direction` 1) ou qui la précède (←, -1), comme le repli d'un bloc de code.
+ */
+export function adjacentGroup(sequence: readonly SequenceFrame[], index: number, direction: 1 | -1): AiGroup | null {
+  return aiGroupOf(sequence, index) ?? aiGroupOf(sequence, index + direction);
+}
+
+/** Déplie le groupe replié qui contient la frame `index` (frame visée par une action) ; même objet sinon. */
+export function revealFrame(sequence: readonly SequenceFrame[], ui: ProjectUi, index: number): ProjectUi {
+  const group = aiGroupOf(sequence, index);
+  return group && isGroupCollapsed(ui, group.id) ? withGroupState(ui, group.id, false) : ui;
+}
+
+/**
+ * Une frame générée du groupe `groupId` devient l'image clé `keyframeId` : le groupe se scinde en
+ * deux, et la seconde moitié (désignée par la nouvelle image clé) garde l'état propre du groupe.
+ */
+export function splitGroupState(ui: ProjectUi, groupId: string, keyframeId: string): ProjectUi {
+  const state = ui.collapsedAiGroups[groupId];
+  return state === undefined ? ui : withGroupState(ui, keyframeId, state);
+}
+
 export function countFrames(sequence: readonly SequenceFrame[]): { total: number; keyframes: number; generated: number } {
   const keyframes = sequence.filter((frame) => frame.kind === 'keyframe').length;
   return { total: sequence.length, keyframes, generated: sequence.length - keyframes };

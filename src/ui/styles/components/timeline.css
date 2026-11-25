@@ -38,15 +38,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.timeline__legend {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-half);
-  margin-left: auto;
-  color: var(--color-label-tertiary);
-  font-size: var(--font-size-caption);
-}
-
 .timeline__legend-swatch {
   display: grid;
   place-items: center;
@@ -245,5 +236,191 @@
 
   .timeline__header {
     display: none;
+  }
+}
+
+/* ---------- Repli des images IA (v2.3) ---------- */
+
+/* Bouton « Images IA » de l'en-tête : tout replier / tout déplier. */
+.timeline__fold-all {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-half);
+  margin-left: auto;
+  padding: 0 var(--space-half);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-label-secondary);
+  font-size: var(--font-size-caption);
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+/* Cible tactile de 44 px sans agrandir l'en-tête. */
+.timeline__fold-all::after {
+  content: "";
+  position: absolute;
+  inset: 50% 0 auto;
+  height: var(--touch-target);
+  transform: translateY(-50%);
+}
+
+@media (hover: hover) {
+  .timeline__fold-all:hover {
+    background: var(--color-fill);
+  }
+}
+
+.timeline__fold-icon {
+  display: inline-flex;
+  color: var(--color-accent);
+}
+
+.timeline__fold-icon .icon {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.ai-group {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.ai-group__frames {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  /* Espace après la poignée, et place du halo de la vignette active, que le dépliage ne doit pas rogner. */
+  padding: var(--space-half) var(--space-half) var(--space-half) calc(var(--space-1) + var(--space-half));
+  margin: calc(-1 * var(--space-half)) calc(-1 * var(--space-half)) calc(-1 * var(--space-half)) 0;
+  overflow: hidden;
+  transition: padding var(--duration-fold) var(--ease-emphasized), margin var(--duration-fold) var(--ease-emphasized);
+}
+
+/* Replié : plus aucune largeur, la puce est seule. */
+.ai-group[data-collapsed="true"] .ai-group__frames {
+  padding-inline: 0;
+  margin-inline: 0;
+}
+
+/* Les vignettes glissent depuis la puce : la largeur passe de 0 à celle du contenu. */
+.ai-group__reveal {
+  display: grid;
+  grid-template-columns: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-columns var(--duration-fold) var(--ease-emphasized),
+    opacity var(--duration-fold) var(--ease-standard);
+}
+
+.ai-group[data-collapsed="true"] .ai-group__reveal {
+  grid-template-columns: 0fr;
+  opacity: 0;
+}
+
+/* Puce (replié) ou poignée (déplié) : un seul bouton, qui change de largeur. */
+.ai-group__toggle {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-half);
+  width: var(--ai-chip-width);
+  height: var(--thumb-height);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: var(--border-hairline) dashed var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  transition:
+    width var(--duration-fold) var(--ease-emphasized),
+    background-color var(--duration-fold) var(--ease-standard),
+    border-color var(--duration-fold) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.ai-group[data-collapsed="false"] .ai-group__toggle {
+  width: var(--ai-handle-width);
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-label-tertiary);
+}
+
+/* La poignée est étroite à l'œil, mais sa cible fait 44 px (elle déborde sur les espaces voisins). */
+.ai-group[data-collapsed="false"] .ai-group__toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc((var(--ai-handle-width) - var(--touch-target)) / 2);
+}
+
+@media (hover: hover) {
+  .ai-group__toggle:hover {
+    box-shadow: var(--shadow-raised);
+  }
+
+  .ai-group[data-collapsed="false"] .ai-group__toggle:hover {
+    background: var(--color-fill);
+    box-shadow: none;
+    color: var(--color-accent);
+  }
+}
+
+.ai-group__chevron {
+  flex: none;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  transition: transform var(--duration-fold) var(--ease-emphasized);
+}
+
+.ai-group[data-collapsed="false"] .ai-group__chevron {
+  transform: rotate(90deg);
+}
+
+.ai-group__summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-half);
+  line-height: 1;
+}
+
+.ai-group[data-collapsed="false"] .ai-group__summary {
+  display: none;
+}
+
+.ai-group__sparkle {
+  width: var(--font-size-caption);
+  height: var(--font-size-caption);
+}
+
+.ai-group__position:empty {
+  display: none;
+}
+
+/* La tête de lecture traverse un groupe replié : la puce est surlignée et montre sa position. */
+.ai-group__toggle.is-current {
+  border-style: solid;
+  background: var(--color-accent-soft-strong);
+  box-shadow: 0 0 0 var(--border-strong) var(--color-accent);
+}
+
+.ai-group__toggle.is-current .ai-group__count {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-group__reveal,
+  .ai-group__frames,
+  .ai-group__toggle,
+  .ai-group__chevron {
+    transition: none;
   }
 }

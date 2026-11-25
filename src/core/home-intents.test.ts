@@ -69,6 +69,16 @@ describe('connectHomeIntents: projets', () => {
     expect(projects[0]).toMatchObject({ fps: 30, format: presetFormat('square') });
   });
 
+  it('shows the AI frames of a new project as the Settings say (v2.3)', async () => {
+    const { bus, home, library, store } = await setup();
+    store.update({ preferences: { ...DEFAULT_PREFERENCES, aiGroups: 'expanded' } });
+    bus.emit('project:create', {});
+    bus.emit('project:create', { templateId: 'walk', format: DEFAULT_FORMAT });
+    await home.settled();
+    const projects = await Promise.all(['p1', 'p2'].map((id) => library.load(id)));
+    expect(projects.map((p) => p.ui.aiGroupsDefault)).toEqual(['expanded', 'expanded']);
+  });
+
   it('starts from a copy of a template', async () => {
     const { bus, home, library } = await setup();
     bus.emit('project:create', { templateId: 'walk', format: DEFAULT_FORMAT });
@@ -141,8 +151,8 @@ describe('connectHomeIntents: recherche, tri, vue et réglages', () => {
     const { bus, state, preferences } = await setup();
     bus.emit('home:sort', { sort: 'az' });
     bus.emit('home:view', { view: 'list' });
-    bus.emit('settings:change', { theme: 'dark', defaultFps: 999, defaultFormat: presetFormat('portrait') });
-    expect(state().preferences).toEqual({ sort: 'az', view: 'list', theme: 'dark', defaultFps: 60, defaultFormat: presetFormat('portrait'), installInviteDismissed: false });
+    bus.emit('settings:change', { theme: 'dark', defaultFps: 999, defaultFormat: presetFormat('portrait'), aiGroups: 'expanded' });
+    expect(state().preferences).toEqual({ sort: 'az', view: 'list', theme: 'dark', defaultFps: 60, defaultFormat: presetFormat('portrait'), installInviteDismissed: false, aiGroups: 'expanded' });
     expect(preferences.load()).toEqual(state().preferences);
   });
 

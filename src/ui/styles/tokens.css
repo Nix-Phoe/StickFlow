@@ -170,6 +170,9 @@
   --thumb-height: 70px;
   --thumb-generated-scale: 0.82;
   --badge-size: 20px;
+  /* Repli des images IA (v2.3) : puce d'un groupe replié, poignée d'un groupe déplié. */
+  --ai-chip-width: 48px;
+  --ai-handle-width: 28px;
   --grid-size: 24px;
   --grid-major-size: 96px;
   /* Arrière-plan (v2.1) : ligne de l'onglet Environnement, sous-page, grilles. */
@@ -194,6 +197,8 @@
   --duration-fast: 150ms;
   --duration-base: 250ms;
   --duration-slow: 350ms;
+  /* Repli et dépliage d'un groupe d'images IA (v2.3). */
+  --duration-fold: 200ms;
   /* Mouvement décoratif lent et continu (stickman de la bannière). */
   --duration-ambient: 3200ms;
   --ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);

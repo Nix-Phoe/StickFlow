@@ -19,6 +19,7 @@ import { createStockClient } from '../environment/stock-client';
 import { connectStockSearch } from '../environment/stock-search';
 import { connectExporter } from '../export';
 import { connectCharacterManipulation, connectShapeManipulation } from '../interaction';
+import { connectAiGroupReveal } from '../interaction/ai-group-reveal';
 import { connectStageView } from '../render';
 import type { DrawingImage } from '../render/canvas2d';
 import { projectThumbnail } from '../render/thumbnail';
@@ -98,6 +99,7 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
       connectIntents(bus, editorStore),
       connectCharacterManipulation(context),
       connectShapeManipulation(context),
+      connectAiGroupReveal(context),
       connectDrawingTool({ bus, store: editorStore, surface: drawing }),
       connectPlayer(context),
       storage.disconnect,

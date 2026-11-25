@@ -4,7 +4,7 @@
 import { DEFAULT_FORMAT, normalizeFormat, type VideoFormat } from './formats';
 import type { InstallMode } from '../app/install';
 import type { HomeSection } from './router';
-import { clamp, LIMITS, type ProjectSummary } from './types';
+import { clamp, LIMITS, type ProjectSummary, type ProjectUi } from './types';
 
 export type ProjectSort = 'modified' | 'created' | 'az' | 'za';
 export type ProjectView = 'grid' | 'list';
@@ -27,6 +27,8 @@ export interface Preferences {
   defaultFps: number;
   /** L'invitation à installer l'app a été refusée pour de bon (v2.2). */
   installInviteDismissed: boolean;
+  /** Images IA d'un nouveau projet dans la timeline : repliées ou dépliées (v2.3). */
+  aiGroups: ProjectUi['aiGroupsDefault'];
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -36,6 +38,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   defaultFormat: DEFAULT_FORMAT,
   defaultFps: 12,
   installInviteDismissed: false,
+  aiGroups: 'collapsed',
 };
 
 /** Vidéo exportée conservée dans l'app (sans son contenu, lu à la demande). */
@@ -200,6 +203,7 @@ export function normalizePreferences(value: unknown): Preferences {
         ? clamp(Math.round(raw.defaultFps), LIMITS.fps.min, LIMITS.fps.max)
         : DEFAULT_PREFERENCES.defaultFps,
     installInviteDismissed: raw.installInviteDismissed === true,
+    aiGroups: raw.aiGroups === 'expanded' ? 'expanded' : 'collapsed',
   };
 }
 

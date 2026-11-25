@@ -2,7 +2,7 @@
 
 import type { VideoFormat } from '../core/formats';
 import { createId } from '../core/id';
-import { clamp, LIMITS, type Project } from '../core/types';
+import { clamp, LIMITS, type Project, type ProjectUi } from '../core/types';
 import { createCharacter } from './character';
 import { DEFAULT_PROJECT_UI } from './ai-groups';
 
@@ -15,11 +15,13 @@ export interface NewProjectOptions {
   characterName: string;
   /** Projet de départ, copié : il n'est jamais modifié. */
   template?: Project;
+  /** Images IA dans la timeline (préférence des Réglages, v2.3) ; repliées sans valeur. */
+  aiGroups?: ProjectUi['aiGroupsDefault'];
 }
 
 const DEFAULT_FPS = 12;
 
-export function createProject({ name, format, fps, characterName, template }: NewProjectOptions): Project {
+export function createProject({ name, format, fps, characterName, template, aiGroups = 'collapsed' }: NewProjectOptions): Project {
   const base = template ? structuredClone(template) : blankProject(characterName);
   const chosenFps = fps ?? base.fps;
   return {
@@ -27,6 +29,7 @@ export function createProject({ name, format, fps, characterName, template }: Ne
     name,
     format,
     fps: clamp(Math.round(chosenFps), LIMITS.fps.min, LIMITS.fps.max),
+    ui: { aiGroupsDefault: aiGroups, collapsedAiGroups: {} },
   };
 }
 

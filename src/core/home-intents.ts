@@ -138,7 +138,7 @@ export function connectHomeIntents(options: HomeIntentOptions): HomeIntents {
     bus.on('project:open', ({ projectId }) => navigate({ name: 'editor', projectId })),
     bus.on('project:create', (request) =>
       run(async () => {
-        const { defaultFormat, defaultFps } = store.state.preferences;
+        const { defaultFormat, defaultFps, aiGroups } = store.state.preferences;
         const template = request.templateId ? templates.load(request.templateId) : null;
         const taken = (await library.list()).map((p) => p.name);
         const project = createProject({
@@ -148,6 +148,7 @@ export function connectHomeIntents(options: HomeIntentOptions): HomeIntents {
           fps: request.fps ?? (template ? undefined : defaultFps),
           characterName: names.character,
           template: template ?? undefined,
+          aiGroups,
         });
         const { id } = await library.save(project, undefined, { thumbnail: thumbnail?.(project) ?? null });
         store.update({ sheet: null });

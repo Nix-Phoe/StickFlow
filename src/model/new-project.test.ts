@@ -5,6 +5,12 @@ import { testProject } from '../test/fixtures';
 import { createProject, uniqueName } from './new-project';
 
 describe('createProject', () => {
+  it('folds or unfolds its AI frames as asked (v2.3), folded by default', () => {
+    const base = { name: 'A', format: presetFormat('square'), characterName: 'P' };
+    expect(createProject(base).ui).toEqual({ aiGroupsDefault: 'collapsed', collapsedAiGroups: {} });
+    expect(createProject({ ...base, aiGroups: 'expanded' }).ui.aiGroupsDefault).toBe('expanded');
+  });
+
   it('makes a project with one stickman in its rest pose, in the chosen format and fps', () => {
     const project = createProject({ name: 'Saut', format: presetFormat('vertical'), fps: 24, characterName: 'Personnage 1' });
     expect(project).toMatchObject({ name: 'Saut', fps: 24, format: presetFormat('vertical') });

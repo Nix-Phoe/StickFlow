@@ -429,3 +429,46 @@ describe('connectIntents: arrière-plan (v2.1)', () => {
     expect(session().assetImport).toEqual({ status: 'idle', error: null });
   });
 });
+
+describe('connectIntents: repli des images IA (v2.3)', () => {
+  /** Séquence de départ : image clé, 3 frames générées, image clé. */
+  const firstKeyframe = (s: ReturnType<typeof setup>) => s.project().keyframes[0]?.id ?? '';
+
+  it('folds and unfolds one group, without any undo step', () => {
+    const s = setup();
+    const groupId = firstKeyframe(s);
+    s.bus.emit('aiGroup:toggle', { groupId, collapsed: false });
+    expect(s.project().ui.collapsedAiGroups).toEqual({ [groupId]: false });
+    expect(canUndo(s.store.state.project)).toBe(false);
+  });
+
+  it('folds or unfolds every group at once', () => {
+    const s = setup();
+    s.bus.emit('aiGroup:toggle', { groupId: firstKeyframe(s), collapsed: false });
+    s.bus.emit('aiGroups:toggleAll', { collapsed: false });
+    expect(s.project().ui).toEqual({ aiGroupsDefault: 'expanded', collapsedAiGroups: {} });
+  });
+
+  it('moves the active frame to the keyframe before a group it folds', () => {
+    const s = setup();
+    s.bus.emit('aiGroups:toggleAll', { collapsed: false });
+    s.bus.emit('frame:select', { index: 2 });
+    s.bus.emit('aiGroup:toggle', { groupId: firstKeyframe(s), collapsed: true });
+    expect(s.session().activeFrameId).toBe(firstKeyframe(s));
+    s.bus.emit('aiGroups:toggleAll', { collapsed: false });
+    s.bus.emit('frame:select', { index: 3 });
+    s.bus.emit('aiGroups:toggleAll', { collapsed: true });
+    expect(s.session().activeFrameId).toBe(firstKeyframe(s));
+  });
+
+  it('splits a group in two when one of its frames becomes a keyframe, each half keeping its state', () => {
+    const s = setup();
+    const groupId = firstKeyframe(s);
+    s.bus.emit('aiGroup:toggle', { groupId, collapsed: false });
+    s.bus.emit('frame:select', { index: 2 });
+    s.bus.emit('frame:add');
+    const converted = s.session().activeFrameId ?? '';
+    expect(s.project().keyframes.map((k) => k.id)).toContain(converted);
+    expect(s.project().ui.collapsedAiGroups).toEqual({ [groupId]: false, [converted]: false });
+  });
+});

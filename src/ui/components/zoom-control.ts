@@ -18,8 +18,8 @@ const t = strings.zoom;
  */
 export function createZoomControl({ bus, store }: ComponentContext): Component {
   const cleanups: Array<() => void> = [];
-  /** Taille de la scène en pixels CSS, pour lire le zoom réel de « Ajuster ». */
-  let size: ScreenSize = { width: 1, height: 1 };
+  /** Taille de la scène en pixels CSS, pour lire le zoom réel de « Ajuster » ; inconnue avant la mise en page. */
+  let size: ScreenSize | null = null;
   const command = isApple() ? '⌘' : 'Ctrl+';
 
   const hand = createIconButton({
@@ -68,6 +68,9 @@ export function createZoomControl({ bus, store }: ComponentContext): Component {
   const root = h('div', { class: 'zoom-control', role: 'toolbar', 'aria-label': t.control }, [hand, zoomOut, menu.element, zoomIn]);
 
   function render(): void {
+    // Pas de pourcentage tant que la taille de la scène n'est pas connue (il serait faux).
+    root.hidden = size === null;
+    if (!size) return;
     const view = resolveView(stageView(store.state), size, store.state.project.present.format);
     const label = t.percent(view.zoom);
     percent.textContent = label;

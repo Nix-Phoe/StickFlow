@@ -4,6 +4,12 @@ import { ORIGIN, testCharacter } from '../test/fixtures';
 import { characterBounds, partColor, placeNewCharacter, posedCharacter, restSize } from './character';
 
 describe('placeNewCharacter', () => {
+  it('se place autour d’un point donné (centre de la vue, v2.3)', () => {
+    expect(placeNewCharacter([], { x: 300, y: -40 })).toEqual({ x: 300, y: -40 });
+    expect(placeNewCharacter([{ x: 300, y: -40 }], { x: 300, y: -40 }).y).toBe(-40);
+    expect(placeNewCharacter([{ x: 300, y: -40 }], { x: 300, y: -40 }).x).not.toBe(300);
+  });
+
   it('puts the first character at the origin', () => {
     expect(placeNewCharacter([])).toEqual(ORIGIN);
   });

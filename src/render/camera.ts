@@ -28,8 +28,11 @@ export interface Camera {
   pixelsPerUnit: number;
 }
 
-/** La hauteur visible est fixe ; la largeur suit le rapport d'aspect pour garder des unités carrées. */
-export function createCamera(viewport: Viewport, worldHeight: number): Camera {
+/**
+ * La hauteur visible est fixe ; la largeur suit le rapport d'aspect pour garder des unités carrées.
+ * `center` : point du monde au centre du canvas (vue zoomée et déplacée, v2.3).
+ */
+export function createCamera(viewport: Viewport, worldHeight: number, center: Vec2 = { x: 0, y: 0 }): Camera {
   if (!(viewport.width > 0) || !(viewport.height > 0)) {
     throw new RangeError(`Viewport vide : ${viewport.width} × ${viewport.height}`);
   }
@@ -39,6 +42,7 @@ export function createCamera(viewport: Viewport, worldHeight: number): Camera {
   const worldWidth = viewport.width / pixelsPerUnit;
   const viewProjection = new Float32Array(9);
   mat3.fromScaling(viewProjection, [2 / worldWidth, 2 / worldHeight]);
+  mat3.translate(viewProjection, viewProjection, [-center.x, -center.y]);
   return { viewProjection, pixelsPerUnit };
 }
 

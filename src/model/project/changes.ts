@@ -14,6 +14,7 @@ import {
   type Project,
   type Shape,
   type SmoothingSettings,
+  type Vec2,
 } from '../../core/types';
 import { normalizeProjectUi } from '../ai-groups';
 import { mergeBackground, normalizeBackground, type BackgroundPatch } from '../background';
@@ -38,8 +39,11 @@ export type ProjectChange =
   /** Change la pose des personnages donnés dans une image clé ; les autres ne bougent pas. */
   | { type: 'poseKeyframe'; keyframeId: string; poses: Record<string, FramePose> }
   // ---------- Personnages ----------
-  /** Ajoute un stickman de base au-dessus des autres, dans sa pose de repos, à une place libre. */
-  | { type: 'addCharacter'; characterId: string; name: string }
+  /**
+   * Ajoute un stickman de base au-dessus des autres, dans sa pose de repos, à une place libre autour
+   * de `near` (centre de la vue, v2.3 ; le centre de la scène par défaut).
+   */
+  | { type: 'addCharacter'; characterId: string; name: string; near?: Vec2 }
   /** Copie un personnage juste au-dessus de lui, avec son apparence et ses poses, légèrement décalé. */
   | { type: 'duplicateCharacter'; sourceId: string; characterId: string; name: string }
   | { type: 'removeCharacter'; characterId: string }
@@ -171,7 +175,7 @@ export function applyToProject(project: Project, change: ProjectChange): Project
       if (hasCharacter(project, change.characterId)) return project;
       const character = createCharacter(change.characterId, cleanName(change.name, LIMITS.characterNameLength) ?? '');
       const occupied = Object.values(project.keyframes[0]?.poses ?? {}).map((p) => p.rootPosition);
-      const rootPosition = placeNewCharacter(occupied);
+      const rootPosition = placeNewCharacter(occupied, change.near);
       return {
         ...project,
         characters: [...project.characters, character],

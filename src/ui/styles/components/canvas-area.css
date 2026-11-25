@@ -19,7 +19,8 @@
     var(--grid-major-size) var(--grid-major-size),
     var(--grid-size) var(--grid-size),
     var(--grid-size) var(--grid-size);
-  background-position: center;
+  /* Grille accrochée à la scène (v2.3) : placée par canvas-area.ts selon la vue. */
+  background-position: var(--grid-offset-x, 50%) var(--grid-offset-y, 50%);
   box-shadow: var(--shadow-panel);
 }
 

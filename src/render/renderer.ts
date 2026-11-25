@@ -1,6 +1,7 @@
 // Rendu WebGL 2 de la scène : arrière-plan composé (v2.1), calque de dessin texturé, formes et
 // capsules instanciées, dans l'ordre des couches, sur fond transparent ou coloré.
 
+import type { Vec2 } from '../core/types';
 import type { PixelRect } from '../model/drawing-layer';
 import { createCamera } from './camera';
 import type { Rgba } from './color';
@@ -42,8 +43,10 @@ export interface DrawOptions {
   /** Arrière-plan du décor, dessiné dans le cadre sous toutes les couches ; `null` sans arrière-plan. */
   backdrop: BackdropSource | null;
   drawing: DrawingSource | null;
-  /** Hauteur du monde montrée (cadre du format et sa marge). */
+  /** Hauteur du monde montrée (cadre du format et sa marge, ou la vue zoomée). */
   worldHeight: number;
+  /** Point du monde au centre du canvas (vue déplacée, v2.3) ; l'origine par défaut. */
+  center?: Vec2;
 }
 
 export interface StageRenderer {
@@ -140,7 +143,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const camera = createCamera({ width, height }, drawOptions.worldHeight);
+    const camera = createCamera({ width, height }, drawOptions.worldHeight, drawOptions.center);
     const use = (program: Program): void => {
       gl.useProgram(program.program);
       gl.uniformMatrix3fv(program.uniforms.viewProjection ?? null, false, camera.viewProjection);

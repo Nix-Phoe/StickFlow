@@ -21,6 +21,14 @@ describe('createCamera', () => {
     expect(clip.y).toBeCloseTo(0, 6);
   });
 
+  it('centres the view on another point of the world (zoom and pan, v2.3)', () => {
+    const moved = createCamera({ width: 1600, height: 800 }, 400, { x: 50, y: -20 });
+    const clip = project(moved.viewProjection, { x: 50, y: -20 });
+    expect(clip.x).toBeCloseTo(0, 6);
+    expect(clip.y).toBeCloseTo(0, 6);
+    expect(project(moved.viewProjection, { x: 50, y: 180 }).y).toBeCloseTo(1, 6);
+  });
+
   it('shows exactly the world height vertically, with y pointing up', () => {
     expect(project(camera.viewProjection, { x: 0, y: 200 }).y).toBeCloseTo(1, 6);
     expect(project(camera.viewProjection, { x: 0, y: -200 }).y).toBeCloseTo(-1, 6);

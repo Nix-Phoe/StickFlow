@@ -4,13 +4,13 @@
 
 import { onionSkinFrame } from '../animation/onion-skin';
 import type { AppEventBus } from '../core/events';
-import { activeFrame, sequenceOf } from '../core/selectors';
+import { activeFrame, sequenceOf, stageView } from '../core/selectors';
 import type { Store } from '../core/store';
 import { solidColor } from '../model/background';
 import { rgbToHex } from '../model/color';
 import type { DrawingSurface } from '../drawing/surface';
 import type { BackgroundSurface } from '../environment/background-surface';
-import { stageWorldHeight } from './camera';
+import { helperScale, resolveView } from './viewport';
 import { parseHexColor, type Rgba } from './color';
 import { createStageRenderer } from './renderer';
 import { buildSceneLayers } from './scene-layers';
@@ -37,6 +37,10 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
     pendingFrame = 0;
     const { project, session } = store.state;
     const active = activeFrame(store.state);
+    // Vue zoomée et déplacée (v2.3), en pixels CSS : les aides d'édition gardent leur taille à l'écran.
+    const size = cssSize();
+    const view = stageView(store.state);
+    const resolved = resolveView(view, size, project.present.format);
     const layers = buildSceneLayers({
       project: project.present,
       frame: active?.frame ?? null,
@@ -45,14 +49,22 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
       mode: session.isPlaying ? null : session.editorMode,
       selection: session,
       palette: { stickman: readColor(COLOR_TOKENS.stickman), accent: readColor(COLOR_TOKENS.accent) },
+      helperScale: helperScale(view, size, project.present.format),
     });
     renderer.draw(layers, {
       // Hors du cadre : la couleur de la scène (thème) ; dans le cadre : l'arrière-plan composé.
       background: null,
       backdrop: background.image() ? { canvas: background.canvas, bounds: background.bounds, version: background.version } : null,
       drawing,
-      worldHeight: stageWorldHeight(canvas, project.present.format),
+      worldHeight: resolved.worldHeight,
+      center: resolved.center,
     });
+  }
+
+  /** Taille du canvas en pixels CSS (celle des pointeurs), même avant la mise en page. */
+  function cssSize(): { width: number; height: number } {
+    const ratio = window.devicePixelRatio || 1;
+    return { width: canvas.clientWidth || canvas.width / ratio || 1, height: canvas.clientHeight || canvas.height / ratio || 1 };
   }
 
   function scheduleDraw(): void {
@@ -92,6 +104,7 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
     store.watch((s) => s.session.isPlaying, scheduleDraw),
     store.watch((s) => s.session.editorMode, scheduleDraw),
     store.watch((s) => s.session.onionSkin, scheduleDraw),
+    store.watch(stageView, scheduleDraw),
     // Redimensionner un canvas l'efface : on redessine tout de suite pour éviter un clignotement.
     bus.on('canvas:resize', draw),
     // Pipette de secours : la couleur du pixel touché, ou celle du fond s'il est transparent.

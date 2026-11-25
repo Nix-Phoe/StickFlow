@@ -133,7 +133,8 @@ const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
 ];
 
 /** Poignées de la forme sélectionnée : les deux bouts d'une ligne, ou 4 coins et la rotation. */
-export function shapeHandles(shape: Shape): Array<{ handle: ShapeHandle; position: Vec2 }> {
+/** `helper` : facteur des aides d'édition (vue zoomée, v2.3), pour que la poignée de rotation garde sa distance à l'écran. */
+export function shapeHandles(shape: Shape, helper = 1): Array<{ handle: ShapeHandle; position: Vec2 }> {
   const hw = shape.width / 2;
   const hh = shape.height / 2;
   if (shape.kind === 'line') {
@@ -144,14 +145,14 @@ export function shapeHandles(shape: Shape): Array<{ handle: ShapeHandle; positio
   }
   return [
     ...CORNERS.map(([handle, sx, sy]) => ({ handle, position: toWorld(shape, { x: sx * hw, y: sy * hh }) })),
-    { handle: 'rotate', position: toWorld(shape, { x: 0, y: hh + ROTATE_HANDLE_OFFSET }) },
+    { handle: 'rotate', position: toWorld(shape, { x: 0, y: hh + ROTATE_HANDLE_OFFSET * helper }) },
   ];
 }
 
-export function pickShapeHandle(shape: Shape, point: Vec2, tolerance: number): ShapeHandle | null {
+export function pickShapeHandle(shape: Shape, point: Vec2, tolerance: number, helper = 1): ShapeHandle | null {
   let best: ShapeHandle | null = null;
   let bestDistance = tolerance;
-  for (const { handle, position } of shapeHandles(shape)) {
+  for (const { handle, position } of shapeHandles(shape, helper)) {
     const distance = Math.hypot(position.x - point.x, position.y - point.y);
     if (distance <= bestDistance) {
       best = handle;

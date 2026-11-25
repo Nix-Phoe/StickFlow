@@ -7,7 +7,8 @@ import type { Store } from '../core/store';
 import { DRAWING_TOOLS, type DrawingTool, type Vec2 } from '../core/types';
 import { hexToRgb } from '../model/color';
 import { DRAWING_LAYER, tilesInRect, worldToLayer, type PixelRect } from '../model/drawing-layer';
-import { screenToWorld, stageWorldHeight } from '../render/camera';
+import { stageView } from '../core/selectors';
+import { pointerToScene } from '../render/viewport';
 import { createStroke, dabsBounds, type Dab, type Stroke } from './brush';
 import { floodFill } from './flood-fill';
 import type { DrawingSurface } from './surface';
@@ -42,7 +43,8 @@ export function connectDrawingTool({ bus, store, surface, now = () => performanc
     bounds: PixelRect | null;
   } | null = null;
 
-  const toLayer = (pointer: StagePointer): Vec2 => worldToLayer(screenToWorld(pointer, pointer, stageWorldHeight(pointer, store.state.project.present.format)));
+  // Le trait garde son épaisseur dans la scène : zoomer permet des détails fins (v2.3).
+  const toLayer = (pointer: StagePointer): Vec2 => worldToLayer(pointerToScene(pointer, stageView(store.state), store.state.project.present.format));
 
   function paint(dabs: Dab[]): void {
     if (!active || !strokeContext || dabs.length === 0) return;

@@ -113,7 +113,10 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     // ---------- Personnages ----------
     bus.on('character:add', ({ name }) => {
       const characterId = createId();
-      change({ type: 'addCharacter', characterId, name }, selectPart(store.state.session, characterId, null, false));
+      // Il apparaît au centre de la vue actuelle (zoomée ou déplacée, v2.3), pas forcément au centre de la scène.
+      const { view } = store.state.session;
+      const near = view.zoom === null ? undefined : view.center;
+      change({ type: 'addCharacter', characterId, name, near }, selectPart(store.state.session, characterId, null, false));
     }),
     bus.on('character:duplicate', ({ characterId: sourceId, name }) => {
       const characterId = createId();

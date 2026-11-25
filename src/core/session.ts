@@ -15,6 +15,8 @@ import {
   type StockPhoto,
   type ToolId,
   type ToolSettings,
+  type ViewState,
+  FIT_VIEW,
 } from './types';
 
 /** Réglages de la fenêtre « Coloration partielle ». */
@@ -95,6 +97,17 @@ export interface Session {
   /** Images récemment appliquées (magasin d'assets), les plus récentes d'abord. */
   recentAssets: AssetSummary[];
   stock: StockState;
+  /** Vue de l'éditeur (v2.3) : zoom et position ; jamais enregistrée, « Ajuster » à l'ouverture. */
+  view: ViewState;
+  viewOptions: ViewOptions;
+}
+
+/** Options de la vue (v2.3). */
+export interface ViewOptions {
+  /** Outil Main : un glisser sur la scène déplace la vue au lieu d'éditer. */
+  hand: boolean;
+  /** Pendant la lecture, la scène est montrée en « Ajuster à l'écran » (la vue est retrouvée ensuite). */
+  fitDuringPlayback: boolean;
 }
 
 export const DEFAULT_TOOL_SETTINGS: ToolSettings = { color: '#1c1c1e', strokeWidth: 4, opacity: 1, filled: false };
@@ -127,6 +140,8 @@ export function createSession(): Session {
     assetImport: { status: 'idle', error: null },
     recentAssets: [],
     stock: EMPTY_STOCK,
+    view: FIT_VIEW,
+    viewOptions: { hand: false, fitDuringPlayback: false },
   };
 }
 

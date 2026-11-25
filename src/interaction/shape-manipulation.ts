@@ -4,6 +4,7 @@
 
 import type { AppEventBus, StagePointer } from '../core/events';
 import { createId } from '../core/id';
+import { stageView } from '../core/selectors';
 import type { Store } from '../core/store';
 import type { Shape, ShapeKind, ToolId, Vec2 } from '../core/types';
 import {
@@ -15,7 +16,7 @@ import {
   shapeFromDrag,
   type ShapeHandle,
 } from '../model/shape';
-import { pixelsToWorld, screenToWorld, stageWorldHeight } from '../render/camera';
+import { helperScale, pointerToScene, screenToSceneDistance } from '../render/viewport';
 
 /** Rayon de saisie d'une poignée de forme, et marge autour d'une forme, en pixels CSS. */
 const HANDLE_RADIUS_PX = { touch: 22, precise: 12 } as const;
@@ -40,10 +41,10 @@ export function connectShapeManipulation({ bus, store }: ShapeManipulationOption
   /** `token` distingue chaque geste dans l'historique (un geste = une étape d'annulation). */
   let gesture: { pointerId: number; token: string; value: Gesture } | null = null;
 
-  /** Hauteur du monde de la scène : le cadre du format du projet, avec sa marge. */
-  const worldHeight = (p: StagePointer): number => stageWorldHeight(p, store.state.project.present.format);
-  const toWorld = (p: StagePointer): Vec2 => screenToWorld(p, p, worldHeight(p));
-  const toUnits = (p: StagePointer, px: number): number => pixelsToWorld(px, p.height, worldHeight(p));
+  /** Conversions selon la vue (zoom et position, v2.3). */
+  const format = () => store.state.project.present.format;
+  const toWorld = (p: StagePointer): Vec2 => pointerToScene(p, stageView(store.state), format());
+  const toUnits = (p: StagePointer, px: number): number => screenToSceneDistance(px, p, stageView(store.state), format());
   const precision = (p: StagePointer): 'touch' | 'precise' => (p.pointerType === 'touch' ? 'touch' : 'precise');
   const shapes = (): readonly Shape[] => store.state.project.present.environment.shapes;
 
@@ -76,7 +77,8 @@ export function connectShapeManipulation({ bus, store }: ShapeManipulationOption
     // La forme sélectionnée garde la main : ses poignées, puis son intérieur.
     const selected = shapes().find((s) => s.id === session.selectedShapeId);
     if (selected) {
-      const handle = pickShapeHandle(selected, point, toUnits(pointer, HANDLE_RADIUS_PX[precision(pointer)]));
+      const helper = helperScale(stageView(store.state), pointer, format());
+      const handle = pickShapeHandle(selected, point, toUnits(pointer, HANDLE_RADIUS_PX[precision(pointer)]), helper);
       if (handle === 'rotate') return begin({ kind: 'rotate', original: selected });
       if (handle) return begin({ kind: 'resize', original: selected, handle });
       if (pickShape([selected], point, margin)) return begin({ kind: 'move', original: selected, start: point });

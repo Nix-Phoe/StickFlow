@@ -20,6 +20,7 @@ import { connectStockSearch } from '../environment/stock-search';
 import { connectExporter } from '../export';
 import { connectCharacterManipulation, connectShapeManipulation } from '../interaction';
 import { connectAiGroupReveal } from '../interaction/ai-group-reveal';
+import { connectViewNavigation } from '../interaction/view-navigation';
 import { connectStageView } from '../render';
 import type { DrawingImage } from '../render/canvas2d';
 import { projectThumbnail } from '../render/thumbnail';
@@ -100,6 +101,7 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
       connectCharacterManipulation(context),
       connectShapeManipulation(context),
       connectAiGroupReveal(context),
+      connectViewNavigation(context),
       connectDrawingTool({ bus, store: editorStore, surface: drawing }),
       connectPlayer(context),
       storage.disconnect,

@@ -1,7 +1,7 @@
 import type { VideoFormat } from './formats';
 import type { HomeSheet, Preferences, ProjectSort, ProjectView } from './home-state';
 import type { Route } from './router';
-import type { PartialPaintSettings } from './session';
+import type { PartialPaintSettings, ViewOptions } from './session';
 import type { BackgroundPatch } from '../model/background';
 import type { BackgroundTab } from './session';
 import type {
@@ -203,6 +203,19 @@ export interface AppEvents {
   'ui:drawer:toggle': { open: boolean };
 
   'canvas:resize': { width: number; height: number; pixelRatio: number };
+  /**
+   * Vue de l'éditeur (v2.3, Session) : zoom à un niveau (`zoom`, 1 = 100 %), au palier suivant ou
+   * précédent (`step`) ou par un facteur (`factor` : molette, pincement), autour du point `at` de
+   * l'écran (pixels CSS ; le centre par défaut). `animate` : saut en douceur.
+   */
+  'view:zoom': { zoom?: number; step?: 1 | -1; factor?: number; at?: Vec2; animate?: boolean };
+  /** Déplace la vue comme on glisse la scène (pixels CSS). */
+  'view:pan': { dx: number; dy: number };
+  /** « Ajuster à l'écran ». */
+  'view:fit': { animate?: boolean };
+  /** « Zoomer sur la sélection » (personnage ou forme ; sans sélection : ajuster). */
+  'view:selection': void;
+  'view:options': Partial<ViewOptions>;
 }
 
 export type AppEventName = keyof AppEvents;

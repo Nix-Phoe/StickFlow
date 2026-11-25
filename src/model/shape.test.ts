@@ -158,3 +158,13 @@ describe('moveShape / resizeShape / rotateShape', () => {
     expect(rotateShape(box, { x: 10, y: 1 }, true)).toBeCloseTo(-HALF_PI, 9);
   });
 });
+
+describe('poignée de rotation et zoom (v2.3)', () => {
+  it('garde sa distance à l’écran : `helper` réduit son décalage dans la scène quand on zoome', () => {
+    const box = { id: 's', kind: 'rectangle' as const, x: 0, y: 0, width: 40, height: 20, rotation: 0, stroke: '#000000', fill: null, strokeWidth: 4, opacity: 1 };
+    const rotate = (helper?: number) => shapeHandles(box, helper).find((h) => h.handle === 'rotate')?.position.y;
+    expect(rotate()).toBe(10 + 28);
+    expect(rotate(0.5)).toBe(10 + 14);
+    expect(pickShapeHandle(box, { x: 0, y: 24 }, 2, 0.5)).toBe('rotate');
+  });
+});

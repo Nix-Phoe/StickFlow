@@ -27,12 +27,12 @@ export function createCharacter(id: string, name: string): Character {
  * Position de départ d'un nouveau personnage : l'origine si elle est libre, sinon alternativement
  * à droite puis à gauche, de `PLACEMENT_STEP` en `PLACEMENT_STEP`, jusqu'à une place libre.
  */
-export function placeNewCharacter(occupied: readonly Vec2[]): Vec2 {
-  const isFree = (x: number): boolean => occupied.every((p) => Math.hypot(p.x - x, p.y) >= PLACEMENT_STEP / 2);
+export function placeNewCharacter(occupied: readonly Vec2[], origin: Vec2 = { x: 0, y: 0 }): Vec2 {
+  const isFree = (x: number): boolean => occupied.every((p) => Math.hypot(p.x - x, p.y - origin.y) >= PLACEMENT_STEP / 2);
   for (let i = 0; ; i += 1) {
     const rank = Math.ceil(i / 2);
-    const x = rank === 0 ? 0 : (i % 2 === 1 ? 1 : -1) * rank * PLACEMENT_STEP;
-    if (isFree(x)) return { x, y: 0 };
+    const x = origin.x + (rank === 0 ? 0 : (i % 2 === 1 ? 1 : -1) * rank * PLACEMENT_STEP);
+    if (isFree(x)) return { x, y: origin.y };
   }
 }
 

@@ -1,9 +1,9 @@
 import '../styles/components/canvas-area.css';
 
 import type { StagePointer } from '../../core/events';
-import { aspectRatio } from '../../core/formats';
+import { stageView } from '../../core/selectors';
 import { NUDGE_FINE_STEP, NUDGE_STEP } from '../../interaction';
-import { frameScreenRect, stageWorldHeight } from '../../render/camera';
+import { gridSpacing, resolveView, sceneToScreen } from '../../render/viewport';
 import type { Component, ComponentContext } from '../component';
 import { h, ids } from '../dom';
 import { strings } from '../strings';
@@ -26,16 +26,26 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
   const frame = h('div', { class: 'canvas-area__frame', 'aria-hidden': 'true' });
   const root = h('div', { class: 'canvas-area' }, [canvas, frame]);
 
-  /** Place le cadre comme le rendu : même hauteur de monde (cadre du format et sa marge). */
+  /**
+   * Place le cadre comme le rendu (même vue : zoom et position, v2.3), et accroche la grille de fond
+   * à la scène : elle suit le déplacement et se resserre quand on zoome.
+   */
   function placeFrame(): void {
-    const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
-    if (viewport.width === 0 || viewport.height === 0) return;
+    const size = { width: canvas.clientWidth, height: canvas.clientHeight };
+    if (size.width === 0 || size.height === 0) return;
     const { format } = store.state.project.present;
-    const rect = frameScreenRect(viewport, aspectRatio(format), stageWorldHeight(viewport, format));
-    frame.style.left = `${rect.x}px`;
-    frame.style.top = `${rect.y}px`;
-    frame.style.width = `${rect.width}px`;
-    frame.style.height = `${rect.height}px`;
+    const view = stageView(store.state);
+    const resolved = resolveView(view, size, format);
+    const topLeft = sceneToScreen({ x: -resolved.frameWidth / 2, y: resolved.frameHeight / 2 }, size, view, format);
+    frame.style.left = `${topLeft.x}px`;
+    frame.style.top = `${topLeft.y}px`;
+    frame.style.width = `${resolved.frameWidth * resolved.pixelsPerUnit}px`;
+    frame.style.height = `${resolved.frameHeight * resolved.pixelsPerUnit}px`;
+    const grid = gridSpacing(resolved);
+    root.style.setProperty('--grid-size', `${grid.size}px`);
+    root.style.setProperty('--grid-major-size', `${grid.size * 4}px`);
+    root.style.setProperty('--grid-offset-x', `${grid.offsetX}px`);
+    root.style.setProperty('--grid-offset-y', `${grid.offsetY}px`);
   }
 
   // Le curseur suit le contexte et l'outil (voir canvas-area.css).
@@ -44,6 +54,7 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     store.watch((s) => s.session.tool, (tool) => (canvas.dataset.tool = tool)),
     store.watch((s) => s.session.eyedropper, (picking) => canvas.classList.toggle('is-picking', picking)),
     store.watch((s) => s.project.present.format, placeFrame),
+    store.watch(stageView, placeFrame),
   ];
 
   let observer: ResizeObserver | null = null;

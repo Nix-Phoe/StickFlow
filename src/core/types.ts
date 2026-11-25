@@ -351,6 +351,17 @@ export const LIMITS = {
   backgroundBrightness: { min: 0.5, max: 1.5 },
 } as const;
 
+/**
+ * Vue de l'éditeur (v2.3, Session) : `zoom` en pixels d'écran par pixel de l'export (1 = 100 %),
+ * `null` = « Ajuster à l'écran » ; `center` : point de la scène au centre de l'écran.
+ */
+export interface ViewState {
+  zoom: number | null;
+  center: Vec2;
+}
+
+export const FIT_VIEW: ViewState = { zoom: null, center: { x: 0, y: 0 } };
+
 export function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }

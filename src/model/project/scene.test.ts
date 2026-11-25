@@ -78,6 +78,11 @@ describe('characters', () => {
     expect(apply(history, [{ type: 'addCharacter', characterId: 'c1', name: 'x' }])).toBe(history);
   });
 
+  it('places a new character around a given point (centre of the view, v2.3)', () => {
+    const history = apply(start(), [{ type: 'addCharacter', characterId: 'c2', name: 'P', near: { x: 500, y: 20 } }]);
+    expect(history.present.keyframes[0]?.poses.c2?.rootPosition).toEqual({ x: 500, y: 20 });
+  });
+
   it('duplicates a character right after it, with its appearance and offset poses', () => {
     const base = apply(twoCharacters(), [{ type: 'setCharacterScale', characterId: 'c2', scale: 1.5 }]);
     const history = apply(base, [{ type: 'duplicateCharacter', sourceId: 'c1', characterId: 'c3', name: 'Copie' }]);

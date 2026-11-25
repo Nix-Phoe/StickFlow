@@ -3,11 +3,11 @@
 // Sans DOM : écoute et émet sur le bus.
 
 import type { AppEventBus, StagePointer } from '../core/events';
-import { activeFrame } from '../core/selectors';
+import { activeFrame, stageView } from '../core/selectors';
 import type { Store } from '../core/store';
 import type { Character, Vec2 } from '../core/types';
 import { posedCharacter } from '../model/character';
-import { pixelsToWorld, screenToWorld, stageWorldHeight } from '../render/camera';
+import { pointerToScene, screenToSceneDistance } from '../render/viewport';
 import { pickCharacterTarget, type HitTolerance } from './hit-test';
 import { startNodeDrag, type NodeDrag } from './node-drag';
 import { cycleNode, nudgeNode } from './node-keys';
@@ -25,9 +25,8 @@ export interface CharacterManipulationOptions {
 export function connectCharacterManipulation({ bus, store }: CharacterManipulationOptions): () => void {
   let drag: { pointerId: number; characterId: string; session: NodeDrag } | null = null;
 
-  /** Hauteur du monde de la scène : le cadre du format du projet, avec sa marge. */
-  const worldHeight = (p: StagePointer): number => stageWorldHeight(p, store.state.project.present.format);
-  const toWorld = (p: StagePointer): Vec2 => screenToWorld(p, p, worldHeight(p));
+  /** Point de la scène sous le pointeur, selon la vue (zoom et position, v2.3). */
+  const toWorld = (p: StagePointer): Vec2 => pointerToScene(p, stageView(store.state), store.state.project.present.format);
   /** La manipulation porte toujours sur la frame active (une frame générée devient image clé au premier geste). */
   const current = () => activeFrame(store.state)?.frame;
   const character = (id: string | null): Character | undefined =>
@@ -35,7 +34,7 @@ export function connectCharacterManipulation({ bus, store }: CharacterManipulati
 
   function tolerance(pointer: StagePointer): HitTolerance {
     const kind = pointer.pointerType === 'touch' ? 'touch' : 'precise';
-    const toUnits = (px: number): number => pixelsToWorld(px, pointer.height, worldHeight(pointer));
+    const toUnits = (px: number): number => screenToSceneDistance(px, pointer, stageView(store.state), store.state.project.present.format);
     return { handle: toUnits(HANDLE_HIT_RADIUS_PX[kind]), segment: toUnits(SEGMENT_HIT_MARGIN_PX[kind]) };
   }
 

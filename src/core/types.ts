@@ -100,6 +100,9 @@ export type ObjectSource =
   | { type: 'builtin'; id: BuiltinObjectId }
   | { type: 'image'; assetId: string; width: number; height: number };
 
+/** Place d'un objet : derrière ou devant tous les personnages. */
+export type ObjectPlane = 'back' | 'front';
+
 /** Objet animable : le même dans toutes les frames ; sa pose change d'une image clé à l'autre. */
 export interface SceneObject {
   id: string;
@@ -109,7 +112,7 @@ export interface SceneObject {
   /** Verrouillé : affiché, mais impossible à sélectionner sur la scène. */
   locked: boolean;
   /** Derrière ou devant tous les personnages. */
-  plane: 'back' | 'front';
+  plane: ObjectPlane;
   source: ObjectSource;
 }
 

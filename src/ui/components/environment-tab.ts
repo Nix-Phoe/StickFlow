@@ -10,6 +10,7 @@ import { createSlider } from '../controls/slider';
 import { h } from '../dom';
 import { icon } from '../icons';
 import { strings } from '../strings';
+import type { AssetLookup } from '../../render/sprites';
 import { backgroundKind, createBackgroundPage } from './background/background-page';
 import { paintPreview, type BackgroundPreviewSource } from './background/context';
 import type { DrawingImage } from '../../render/canvas2d';
@@ -23,6 +24,8 @@ export interface EnvironmentTabOptions {
   preview: BackgroundPreviewSource;
   /** Calque de dessin affiché (aperçu de la taille de la scène, v2.3). */
   drawing: () => DrawingImage | null;
+  /** Images des objets importés (v2.4). */
+  asset: AssetLookup;
   stockConfigured: boolean;
   stockSearch: boolean;
 }
@@ -226,7 +229,7 @@ export function createEnvironmentTab({ bus, store }: ComponentContext, options: 
   const subPage = h('div', { class: 'panel-stack__page panel-stack__page--sub' });
   backgroundPage.mount(subPage);
   const stagePage = h('div', { class: 'panel-stack__page panel-stack__page--sub' });
-  const stageSizePage = createStageSizePage({ bus, store }, { drawing: options.drawing });
+  const stageSizePage = createStageSizePage({ bus, store }, { drawing: options.drawing, asset: options.asset });
   stageSizePage.mount(stagePage);
   const root = h('div', { class: 'environment-tab panel-stack' }, [mainPage, subPage, stagePage]);
   type Page = 'main' | 'background' | 'stage';

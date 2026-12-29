@@ -8,13 +8,14 @@ import type { Store } from '../core/store';
 import type { ExportFormat, Project } from '../core/types';
 import type { DrawingSurface } from '../drawing/surface';
 import type { AssetImages } from '../environment/asset-images';
+import type { ObjectImages } from '../environment/object-images';
 import { composeBackground } from '../environment/background-surface';
 import { deriveSequence, type SequenceFrame } from '../model/sequence';
 import { aspectRatio } from '../core/formats';
 import { fitWorldHeight } from '../render/camera';
-import { paintScene } from '../render/canvas2d';
+import { paintScene, type SceneImages } from '../render/canvas2d';
 import { EXPORT_COLORS, parseHexColor } from '../render/color';
-import { buildSceneLayers } from '../render/scene-layers';
+import { buildSceneLayers, NO_SELECTION } from '../render/scene-layers';
 import { exportFileName, pickVideoFormat, planDuration, planExport, type ExportPlan } from './export-plan';
 import { encodeGif } from './gif';
 import { zipFiles } from './zip';
@@ -32,6 +33,8 @@ export interface ExporterOptions {
   drawing: DrawingSurface;
   /** Images de l'arrière-plan (v2.1), recomposé à la résolution de l'export. */
   images: AssetImages;
+  /** Images des objets importés (v2.4), décodées pour chaque export : modifier le projet pendant ce temps ne le change pas. */
+  createObjects: () => ObjectImages;
   /** Après un export réussi (pour conserver la vidéo dans l'app). */
   onExported?: (result: ExportResult, project: Project) => void;
 }
@@ -55,19 +58,20 @@ export interface ExportResult {
 export async function exportProject(
   project: Project,
   format: ExportFormat,
-  { drawing, images, onProgress }: { drawing: DrawingSurface; images: AssetImages; onProgress: (progress: number) => void },
+  { drawing, images, createObjects, onProgress }: Pick<ExporterOptions, 'drawing' | 'images' | 'createObjects'> & { onProgress: (progress: number) => void },
 ): Promise<ExportResult> {
+  const objects = createObjects();
   const plan = planExport(project, deriveSequence(project), format);
-  // Le calque de dessin doit être entièrement décodé avant la première image.
-  await drawing.sync(project.environment.drawing.tiles);
+  // Le calque de dessin et les images des objets doivent être entièrement décodés avant la première image.
+  await Promise.all([drawing.sync(project.environment.drawing.tiles), objects.sync(project)]);
   // L'arrière-plan est composé une fois, à la résolution de l'export (pas à chaque image).
   const backdrop = await composeBackground(project.environment.background, project.format, images);
-  const paint: Painter = (context, frame, background) => drawFrame(context, project, frame, background, drawing, backdrop);
-  const { blob, extension } = await encoders[format](paint, plan, onProgress);
+  const paint: Painter = (context, frame, background) => drawFrame(context, project, frame, background, { drawing: { image: drawing.canvas, bounds: drawing.bounds }, asset: objects.get }, backdrop);
+  const { blob, extension } = await encoders[format](paint, plan, onProgress).finally(objects.destroy);
   return { blob, extension, filename: exportFileName(project.name, extension), duration: planDuration(plan) };
 }
 
-export function connectExporter({ bus, store, download, drawing, images, onExported }: ExporterOptions): () => void {
+export function connectExporter({ bus, store, download, drawing, images, createObjects, onExported }: ExporterOptions): () => void {
   const setSession = (patch: Partial<Session>): void =>
     store.update((s) => ({ session: { ...s.session, ...patch } }));
 
@@ -76,7 +80,7 @@ export function connectExporter({ bus, store, download, drawing, images, onExpor
     const project = store.state.project.present;
     setSession({ exportProgress: 0, notice: null });
     try {
-      const result = await exportProject(project, format, { drawing, images, onProgress: (progress) => setSession({ exportProgress: progress }) });
+      const result = await exportProject(project, format, { drawing, images, createObjects, onProgress: (progress) => setSession({ exportProgress: progress }) });
       download(result.blob, result.filename);
       onExported?.(result, project);
       setSession({ notice: { kind: 'success', code: 'exported', detail: result.filename } });
@@ -187,7 +191,7 @@ function drawFrame(
   project: Project,
   frame: SequenceFrame,
   defaultBackground: string | null,
-  drawing: DrawingSurface,
+  images: SceneImages,
   backdrop: HTMLCanvasElement | null,
 ): void {
   const { width, height } = context.canvas;
@@ -204,12 +208,12 @@ function drawFrame(
     frame,
     onion: null,
     mode: null,
-    selection: { selectedCharacterId: null, selectedNodeId: null, selectedParts: [], selectedShapeId: null },
+    selection: NO_SELECTION,
     palette: { stickman: parseHexColor(EXPORT_COLORS.stickman), accent: parseHexColor(EXPORT_COLORS.stickman) },
   });
   // Le canvas a le rapport du format : il montre exactement le cadre.
   const worldHeight = fitWorldHeight({ width, height }, aspectRatio(project.format));
-  paintScene(context, { width, height, worldHeight }, layers, { image: drawing.canvas, bounds: drawing.bounds });
+  paintScene(context, { width, height, worldHeight }, layers, images);
 }
 
 function canvasToBlob(canvas: HTMLCanvasElement, type: string): Promise<Blob> {

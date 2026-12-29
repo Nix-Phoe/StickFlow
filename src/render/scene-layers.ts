@@ -1,13 +1,14 @@
 // Ce que la scène dessine pour une frame, couche par couche, dans l'ordre :
-// calque de dessin → formes → pelure d'oignon → contour des parties choisies → personnages
-// → cadres de sélection → poignées. Le contexte inactif est atténué ; le rendu final
+// calque de dessin → formes → pelure d'oignon → objets de derrière → contour des parties choisies →
+// personnages → objets de devant → cadres de sélection → poignées. Le contexte inactif est atténué ; le rendu final
 // (lecture, export) ne montre aucune aide d'édition. Pur.
 
 import type { Session } from '../core/session';
-import type { Character, EditorMode, FramePose, Project, Shape } from '../core/types';
+import type { Character, EditorMode, FramePose, ObjectPlane, Project, Shape } from '../core/types';
 import { characterBounds, posedCharacter, type Bounds } from '../model/character';
 import type { SequenceFrame } from '../model/sequence';
-import { shapeHandles, shapeOutline } from '../model/shape';
+import { objectGeometry } from '../model/scene-object';
+import { shapeHandles, shapeOutline, type ShapeGeometry } from '../model/shape';
 import { parseHexColor, type Rgba } from './color';
 import {
   buildCapsules,
@@ -19,6 +20,7 @@ import {
   type ShapeInstance,
   type StickmanStyle,
 } from './scene';
+import type { SpriteInstance } from './sprites';
 
 /** Opacité du contexte inactif (décor en mode Personnages, personnages en mode Environnement). */
 export const DIMMED_OPACITY = 0.4;
@@ -34,10 +36,24 @@ const SHAPE_HANDLE_RADIUS = 5;
 
 export type CapsuleRole = 'onion' | 'highlight' | 'characters' | 'frame' | 'handles';
 
+export type SpriteRole = 'onion' | 'back' | 'front';
+
 export type SceneLayer =
   | { kind: 'drawing'; opacity: number }
+  | { kind: 'sprites'; role: SpriteRole; sprites: SpriteInstance[] }
   | { kind: 'shapes'; shapes: ShapeInstance[] }
   | { kind: 'capsules'; role: CapsuleRole; capsules: ColoredCapsule[] };
+
+type SceneSelection = Pick<Session, 'selectedCharacterId' | 'selectedNodeId' | 'selectedParts' | 'selectedShapeId' | 'selectedObjectId'>;
+
+/** Aucune sélection : vignettes, export. */
+export const NO_SELECTION: SceneSelection = {
+  selectedCharacterId: null,
+  selectedNodeId: null,
+  selectedParts: [],
+  selectedShapeId: null,
+  selectedObjectId: null,
+};
 
 export interface SceneLayersInput {
   project: Project;
@@ -46,7 +62,7 @@ export interface SceneLayersInput {
   onion: SequenceFrame | null;
   /** Contexte d'édition ; `null` = rendu final : rien d'atténué, aucune aide d'édition. */
   mode: EditorMode | null;
-  selection: Pick<Session, 'selectedCharacterId' | 'selectedNodeId' | 'selectedParts' | 'selectedShapeId'>;
+  selection: SceneSelection;
   palette: { stickman: Rgba; accent: Rgba };
   /** Épaisseur des membres (les vignettes les épaississent pour rester lisibles). */
   style?: StickmanStyle;
@@ -77,17 +93,30 @@ export function buildSceneLayers({
       return pose ? [{ character, pose }] : [];
     });
 
+  /** Objets visibles d'un plan ; aucune couche s'il n'y en a pas. */
+  const objectsIn = (f: SequenceFrame | null, plane: ObjectPlane, role: SpriteRole, opacity: number): SceneLayer[] => {
+    const sprites = project.objects.flatMap((object): SpriteInstance[] => {
+      const pose = f?.objects[object.id];
+      if (!object.visible || object.plane !== plane || !pose) return [];
+      return [{ source: object.source, ...objectGeometry(object, pose), flipped: pose.flipped, opacity }];
+    });
+    return sprites.length > 0 ? [{ kind: 'sprites', role, sprites }] : [];
+  };
+  const onionOpacity = ONION_SKIN_OPACITY * characterOpacity;
+
   const layers: SceneLayer[] = [
     { kind: 'drawing', opacity: decorOpacity },
     { kind: 'shapes', shapes: project.environment.shapes.map((s) => shapeInstance(s, decorOpacity)) },
+    ...objectsIn(onion, 'back', 'onion', onionOpacity),
     {
       kind: 'capsules',
       role: 'onion',
-      capsules: posesIn(onion).flatMap(({ character, pose }) =>
-        characterCapsules(character, pose, style, () => withOpacity(palette.stickman, ONION_SKIN_OPACITY * characterOpacity), 0),
-      ),
+      capsules: posesIn(onion).flatMap(({ character, pose }) => characterCapsules(character, pose, style, () => withOpacity(palette.stickman, onionOpacity), 0)),
     },
+    ...objectsIn(onion, 'front', 'onion', onionOpacity),
+    ...objectsIn(frame, 'back', 'back', characterOpacity),
   ];
+  const front = objectsIn(frame, 'front', 'front', characterOpacity);
   const characters: SceneLayer = {
     kind: 'capsules',
     role: 'characters',
@@ -95,7 +124,7 @@ export function buildSceneLayers({
       characterCapsules(character, pose, style, (nodeId) => withOpacity(partRgba(character, nodeId, palette.stickman), characterOpacity), characterOpacity),
     ),
   };
-  if (mode === null) return [...layers, characters];
+  if (mode === null) return [...layers, characters, ...front];
 
   const highlight: ColoredCapsule[] = [];
   const frames: ColoredCapsule[] = [];
@@ -123,26 +152,36 @@ export function buildSceneLayers({
   }
 
   const shape = project.environment.shapes.find((s) => s.id === selection.selectedShapeId);
-  if (mode === 'environment' && shape) {
-    const color = withOpacity(accent, FRAME_OPACITY);
-    const outline = shape.kind === 'line' ? [] : shapeOutline(shape);
-    frames.push(...outline.map((a, i) => line(a, outline[(i + 1) % outline.length] ?? a, color, k)));
-    const points = shapeHandles(shape, k);
-    const rotate = points.find((p) => p.handle === 'rotate');
-    if (rotate) frames.push(line({ x: shape.x, y: shape.y }, rotate.position, color, k));
-    frames.push(...points.map(({ position }) => ({ a: position, b: position, radius: SHAPE_HANDLE_RADIUS * k, color: accent })));
-  }
+  if (mode === 'environment' && shape) frames.push(...shapeAids(shape, accent, k));
+
+  const object = project.objects.find((o) => o.id === selection.selectedObjectId && o.visible && !o.locked);
+  const objectPose = object && frame?.objects[object.id];
+  if (mode === 'characters' && object && objectPose) frames.push(...shapeAids({ kind: 'rectangle', ...objectGeometry(object, objectPose) }, accent, k));
 
   return [
     ...layers,
     { kind: 'capsules', role: 'highlight', capsules: highlight },
     characters,
+    ...front,
     { kind: 'capsules', role: 'frame', capsules: frames },
     { kind: 'capsules', role: 'handles', capsules: handles },
   ];
 }
 
 // ---------- Aides ----------
+
+/** Contour et poignées d'une forme ou d'un objet sélectionné. */
+function shapeAids(shape: ShapeGeometry & Pick<Shape, 'kind'>, accent: Rgba, k: number): ColoredCapsule[] {
+  const color = withOpacity(accent, FRAME_OPACITY);
+  const outline = shape.kind === 'line' ? [] : shapeOutline(shape);
+  const points = shapeHandles(shape, k);
+  const rotate = points.find((p) => p.handle === 'rotate');
+  return [
+    ...outline.map((a, i) => line(a, outline[(i + 1) % outline.length] ?? a, color, k)),
+    ...(rotate ? [line({ x: shape.x, y: shape.y }, rotate.position, color, k)] : []),
+    ...points.map(({ position }) => ({ a: position, b: position, radius: SHAPE_HANDLE_RADIUS * k, color: accent })),
+  ];
+}
 
 /**
  * Capsules d'un personnage : chaque partie de sa couleur, suivie de ses zones de couleur, découpées

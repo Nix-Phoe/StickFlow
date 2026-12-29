@@ -134,7 +134,7 @@ export const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
 
 /** Poignées de la forme sélectionnée : les deux bouts d'une ligne, ou 4 coins et la rotation. */
 /** `helper` : facteur des aides d'édition (vue zoomée, v2.3), pour que la poignée de rotation garde sa distance à l'écran. */
-export function shapeHandles(shape: Shape, helper = 1): Array<{ handle: ShapeHandle; position: Vec2 }> {
+export function shapeHandles(shape: ShapeGeometry & Pick<Shape, 'kind'>, helper = 1): Array<{ handle: ShapeHandle; position: Vec2 }> {
   const hw = shape.width / 2;
   const hh = shape.height / 2;
   if (shape.kind === 'line') {

@@ -79,7 +79,7 @@ export function paintCharacterPreview(
     frame: { kind: 'keyframe', id: PREVIEW_FRAME_ID, poses: { [character.id]: pose }, objects: {} },
     onion: null,
     mode: selectedParts.length > 0 ? 'characters' : null,
-    selection: { selectedCharacterId: character.id, selectedNodeId: null, selectedParts, selectedShapeId: null },
+    selection: { selectedCharacterId: character.id, selectedNodeId: null, selectedParts, selectedShapeId: null, selectedObjectId: null },
     palette,
   });
   for (const layer of layers) {

@@ -6,6 +6,7 @@ import { STAGE_WORLD_HEIGHT, worldToScreen, type Viewport } from './camera';
 import type { Rgba } from './color';
 import type { CapsuleClip, ColoredCapsule, ShapeInstance } from './scene';
 import type { SceneLayer } from './scene-layers';
+import { NO_ASSETS, paintBuiltin, type AssetLookup, type SpriteInstance } from './sprites';
 
 /** Zone de dessin en pixels, et hauteur du monde qu'elle montre (STAGE_WORLD_HEIGHT par défaut). */
 export interface PaintViewport extends Viewport {
@@ -18,6 +19,16 @@ const worldHeightOf = (viewport: PaintViewport): number => viewport.worldHeight 
 export interface DrawingImage {
   image: CanvasImageSource;
   bounds: { x: number; y: number; width: number; height: number };
+}
+
+/** Images que la scène dessine en plus de ses couches vectorielles. */
+export interface SceneImages {
+  /** Calque de dessin du décor. */
+  drawing?: DrawingImage | null;
+  /** Arrière-plan composé ; dessiné par l'appelant, dans le cadre. */
+  backdrop?: DrawingImage | null;
+  /** Images décodées des objets importés (v2.4). */
+  asset?: AssetLookup;
 }
 
 /** Dessine une image posée sur un rectangle du monde (calque de dessin, arrière-plan composé). */
@@ -35,17 +46,43 @@ export function paintScene(
   context: CanvasRenderingContext2D,
   viewport: PaintViewport,
   layers: readonly SceneLayer[],
-  drawing: DrawingImage | null,
+  { drawing = null, asset = NO_ASSETS }: SceneImages = {},
 ): void {
   for (const layer of layers) {
     if (layer.kind === 'drawing') {
       if (drawing && layer.opacity > 0) paintWorldImage(context, viewport, drawing, layer.opacity);
     } else if (layer.kind === 'shapes') {
       layer.shapes.forEach((shape) => paintShape(context, viewport, shape));
+    } else if (layer.kind === 'sprites') {
+      layer.sprites.forEach((sprite) => paintSprite(context, viewport, sprite, asset));
     } else {
       paintCapsules(context, viewport, layer.capsules);
     }
   }
+}
+
+/** Un objet : son dessin vectoriel s'il est intégré, sinon son image (rien tant qu'elle n'est pas prête). */
+function paintSprite(context: CanvasRenderingContext2D, viewport: PaintViewport, sprite: SpriteInstance, asset: AssetLookup): void {
+  const { source, rotation, flipped, opacity } = sprite;
+  const image = source.type === 'image' ? asset(source.assetId) : null;
+  if (source.type === 'image' && !image) return;
+  const scale = viewport.height / worldHeightOf(viewport);
+  const center = worldToScreen(sprite, viewport, worldHeightOf(viewport));
+  const width = sprite.width * scale;
+  const height = sprite.height * scale;
+  context.save();
+  context.globalAlpha = opacity;
+  context.translate(center.x, center.y);
+  context.rotate(-rotation);
+  if (flipped) context.scale(-1, 1);
+  if (image) {
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(image, -width / 2, -height / 2, width, height);
+  } else if (source.type === 'builtin') {
+    context.translate(-width / 2, -height / 2);
+    paintBuiltin(context, source.id, width, height);
+  }
+  context.restore();
 }
 
 export function paintCapsules(context: CanvasRenderingContext2D, viewport: PaintViewport, capsules: readonly ColoredCapsule[]): void {

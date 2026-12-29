@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createSession } from '../core/session';
 import type { Project } from '../core/types';
 import type { SequenceFrame } from '../model/sequence';
-import { ORIGIN, testCharacter, testFrame, testProject, testShape } from '../test/fixtures';
+import { ORIGIN, testCharacter, testFrame, testObject, testObjectPose, testProject, testShape } from '../test/fixtures';
 import type { Rgba } from './color';
 import { buildSceneLayers, DIMMED_OPACITY, type SceneLayer, type SceneLayersInput } from './scene-layers';
 
@@ -116,6 +116,37 @@ describe('buildSceneLayers', () => {
     const final = layers({ mode: null, selection: { ...createSession(), selectedCharacterId: 'c1', selectedShapeId: 's1' } });
     expect(capsuleLayers(final).map((l) => l.role)).toEqual(['onion', 'characters']);
     expect(final[0]).toEqual({ kind: 'drawing', opacity: 1 });
+  });
+
+  it('draws each object at its pose, behind or in front of the characters (v2.4)', () => {
+    const objects = [testObject('back', { plane: 'back' }), testObject('front'), testObject('off', { visible: false })];
+    const pose = testObjectPose({ position: { x: 10, y: 20 }, scale: 2, rotation: 0.3, flipped: true });
+    const withObjects = { ...project, objects };
+    const objectFrame = { ...frame, objects: { back: pose, front: pose, off: pose } };
+    const final = layers({ project: withObjects, frame: objectFrame, mode: null });
+    const order = final.map((l) => ('role' in l ? l.role : l.kind));
+    expect(order).toEqual(['drawing', 'shapes', 'onion', 'back', 'characters', 'front']);
+    const [sprite] = final.flatMap((l) => (l.kind === 'sprites' ? l.sprites : []));
+    expect(sprite).toEqual({ source: objects[0]?.source, x: 10, y: 20, width: 64, height: 232, rotation: 0.3, flipped: true, opacity: 1 });
+
+    const edited = layers({ project: withObjects, frame: objectFrame, onion: objectFrame, mode: 'environment' });
+    const sprites = edited.flatMap((l) => (l.kind === 'sprites' ? [l] : []));
+    expect(sprites.map((l) => l.role)).toEqual(['onion', 'onion', 'back', 'front']);
+    expect(sprites[0]?.sprites[0]?.opacity).toBeLessThan(0.1);
+    expect(sprites[3]?.sprites[0]?.opacity).toBe(DIMMED_OPACITY);
+  });
+
+  it('shows the box and the handles of the selected object, at a constant size on screen', () => {
+    const input = {
+      project: { ...project, objects: [testObject('o')] },
+      frame: { ...frame, objects: { o: testObjectPose() } },
+      selection: { ...createSession(), selectedObjectId: 'o' },
+    };
+    const aids = (all: SceneLayer[]) => capsuleLayers(all).find((l) => l.role === 'frame')?.capsules ?? [];
+    // 4 côtés, le trait de la poignée de rotation, 4 coins et cette poignée.
+    expect(aids(layers(input))).toHaveLength(10);
+    expect(aids(layers({ ...input, helperScale: 0.5 }))[9]?.radius).toBe((aids(layers(input))[9]?.radius ?? 0) / 2);
+    expect(aids(layers({ ...input, mode: 'environment' }))).toHaveLength(0);
   });
 
   it('shows the handles and a selection frame for the selected character only', () => {

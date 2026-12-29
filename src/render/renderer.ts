@@ -13,6 +13,9 @@ import imageFragment from './shaders/image.frag.glsl?raw';
 import imageVertex from './shaders/image.vert.glsl?raw';
 import shapeFragment from './shaders/shape.frag.glsl?raw';
 import shapeVertex from './shaders/shape.vert.glsl?raw';
+import spriteFragment from './shaders/sprite.frag.glsl?raw';
+import spriteVertex from './shaders/sprite.vert.glsl?raw';
+import { builtinTexture, NO_ASSETS, type AssetLookup } from './sprites';
 
 export class WebGLUnavailableError extends Error {
   override name = 'WebGLUnavailableError';
@@ -43,6 +46,8 @@ export interface DrawOptions {
   /** Arrière-plan du décor, dessiné dans le cadre sous toutes les couches ; `null` sans arrière-plan. */
   backdrop: BackdropSource | null;
   drawing: DrawingSource | null;
+  /** Images décodées des objets importés (v2.4). */
+  asset?: AssetLookup;
   /** Hauteur du monde montrée (cadre du format et sa marge, ou la vue zoomée). */
   worldHeight: number;
   /** Point du monde au centre du canvas (vue déplacée, v2.3) ; l'origine par défaut. */
@@ -102,7 +107,12 @@ interface GpuResources {
   backdropTexture: WebGLTexture;
   /** Version de l'arrière-plan chargée dans sa texture ; -1 tant qu'aucune. */
   backdropVersion: number;
+  sprite: Program;
+  /** Textures des objets (v2.4), par objet intégré ou image, avec l'image d'où elles viennent. */
+  spriteTextures: Map<string, { texture: WebGLTexture; image: SpriteImage }>;
 }
+
+type SpriteImage = HTMLCanvasElement | ImageBitmap;
 
 export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRendererOptions = {}): StageRenderer {
   const context = canvas.getContext('webgl2', {
@@ -135,6 +145,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
     const { width, height } = canvas;
     if (!resources || width === 0 || height === 0) return;
     const gpu = resources;
+    const asset = drawOptions.asset ?? NO_ASSETS;
 
     gl.viewport(0, 0, width, height);
     const [r, g, b, a] = drawOptions.background ?? [0, 0, 0, 0];
@@ -188,6 +199,22 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
         gl.bindBuffer(gl.ARRAY_BUFFER, gpu.shapes.instanceBuffer);
         gl.bufferData(gl.ARRAY_BUFFER, packShapes(layer.shapes), gl.DYNAMIC_DRAW);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, layer.shapes.length);
+      } else if (layer.kind === 'sprites') {
+        use(gpu.sprite);
+        const { uniforms } = gpu.sprite;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(uniforms.image ?? null, 0);
+        for (const { source, x, y, width: w, height: h, rotation, flipped, opacity } of layer.sprites) {
+          const image = source.type === 'builtin' ? builtinTexture(source.id) : asset(source.assetId);
+          if (!image) continue;
+          gl.bindTexture(gl.TEXTURE_2D, spriteTexture(gl, gpu, source.type === 'builtin' ? `builtin:${source.id}` : source.assetId, image));
+          gl.uniform2f(uniforms.center ?? null, x, y);
+          gl.uniform2f(uniforms.halfSize ?? null, w / 2, h / 2);
+          gl.uniform1f(uniforms.rotation ?? null, rotation);
+          gl.uniform1f(uniforms.flip ?? null, flipped ? -1 : 1);
+          gl.uniform1f(uniforms.opacity ?? null, opacity);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
       } else {
         if (layer.capsules.length === 0) continue;
         use(gpu.capsules);
@@ -197,6 +224,12 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
       }
     }
     gl.bindVertexArray(null);
+    // Une image d'objet libérée (objet supprimé) libère aussi sa texture.
+    for (const [key, { texture, image }] of gpu.spriteTextures) {
+      if (key.startsWith('builtin:') || asset(key) === image) continue;
+      gl.deleteTexture(texture);
+      gpu.spriteTextures.delete(key);
+    }
   }
 
   return {
@@ -215,7 +248,7 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
       canvas.removeEventListener('webglcontextlost', onLost);
       canvas.removeEventListener('webglcontextrestored', onRestored);
       if (resources) {
-        for (const program of [resources.capsules, resources.shapes, resources.image]) {
+        for (const program of [resources.capsules, resources.shapes, resources.image, resources.sprite]) {
           gl.deleteProgram(program.program);
           gl.deleteVertexArray(program.vertexArray);
           if (program.instanceBuffer) gl.deleteBuffer(program.instanceBuffer);
@@ -223,12 +256,27 @@ export function createStageRenderer(canvas: HTMLCanvasElement, options: StageRen
         gl.deleteBuffer(resources.cornerBuffer);
         gl.deleteTexture(resources.texture);
         gl.deleteTexture(resources.backdropTexture);
+        for (const { texture } of resources.spriteTextures.values()) gl.deleteTexture(texture);
         resources = null;
       }
       // Rend le contexte au navigateur tout de suite (il en limite le nombre), sans attendre le ramasse-miettes.
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
+}
+
+/** Texture d'un objet, envoyée une seule fois au GPU, avec des niveaux réduits (nette en petit). */
+function spriteTexture(gl: WebGL2RenderingContext, gpu: GpuResources, key: string, image: SpriteImage): WebGLTexture {
+  const known = gpu.spriteTextures.get(key);
+  if (known?.image === image) return known.texture;
+  if (known) gl.deleteTexture(known.texture);
+  const texture = createTexture(gl);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gpu.spriteTextures.set(key, { texture, image });
+  return texture;
 }
 
 /** Renvoie au GPU la zone modifiée du calque de dessin (tout le calque la première fois). */
@@ -268,6 +316,8 @@ function createResources(gl: WebGL2RenderingContext): GpuResources {
     textureSize: { width: 0, height: 0 },
     backdropTexture: createTexture(gl),
     backdropVersion: -1,
+    sprite: createProgram(gl, cornerBuffer, spriteVertex, spriteFragment, [], 0, ['center', 'halfSize', 'rotation', 'flip', 'opacity', 'image']),
+    spriteTextures: new Map(),
   };
   gl.bindVertexArray(null);
   gl.bindBuffer(gl.ARRAY_BUFFER, null);

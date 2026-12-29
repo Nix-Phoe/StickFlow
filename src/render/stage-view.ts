@@ -10,6 +10,7 @@ import { solidColor } from '../model/background';
 import { rgbToHex } from '../model/color';
 import type { DrawingSurface } from '../drawing/surface';
 import type { BackgroundSurface } from '../environment/background-surface';
+import type { ObjectImages } from '../environment/object-images';
 import { helperScale, resolveView } from './viewport';
 import { parseHexColor, type Rgba } from './color';
 import { createStageRenderer } from './renderer';
@@ -26,9 +27,11 @@ export interface StageViewOptions {
   drawing: DrawingSurface;
   /** Arrière-plan composé (v2.1), dessiné dans le cadre du format sous toutes les couches. */
   background: BackgroundSurface;
+  /** Images des objets importés (v2.4). */
+  objects: ObjectImages;
 }
 
-export function connectStageView({ bus, store, canvas, drawing, background }: StageViewOptions): () => void {
+export function connectStageView({ bus, store, canvas, drawing, background, objects }: StageViewOptions): () => void {
   let pendingFrame = 0;
   const renderer = createStageRenderer(canvas, { onContextRestored: scheduleDraw });
 
@@ -56,6 +59,7 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
       background: null,
       backdrop: background.image() ? { canvas: background.canvas, bounds: background.bounds, version: background.version } : null,
       drawing,
+      asset: objects.get,
       worldHeight: resolved.worldHeight,
       center: resolved.center,
     });
@@ -85,6 +89,7 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
   colorScheme.addEventListener('change', scheduleDraw);
   const stopWatchingDrawing = drawing.onChange(scheduleDraw);
   const stopWatchingBackground = background.onChange(scheduleDraw);
+  const stopWatchingObjects = objects.onChange(scheduleDraw);
   const syncBackground = (): void => {
     const { environment, format } = store.state.project.present;
     void background.sync(environment.background, format);
@@ -101,6 +106,7 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
     store.watch((s) => s.session.selectedNodeId, scheduleDraw),
     store.watch((s) => s.session.selectedParts, scheduleDraw),
     store.watch((s) => s.session.selectedShapeId, scheduleDraw),
+    store.watch((s) => s.session.selectedObjectId, scheduleDraw),
     store.watch((s) => s.session.isPlaying, scheduleDraw),
     store.watch((s) => s.session.editorMode, scheduleDraw),
     store.watch((s) => s.session.onionSkin, scheduleDraw),
@@ -122,6 +128,7 @@ export function connectStageView({ bus, store, canvas, drawing, background }: St
     colorScheme.removeEventListener('change', scheduleDraw);
     stopWatchingDrawing();
     stopWatchingBackground();
+    stopWatchingObjects();
     unsubscribers.forEach((unsubscribe) => unsubscribe());
     renderer.destroy();
   };

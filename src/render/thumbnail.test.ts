@@ -5,7 +5,7 @@ import type { SequenceFrame } from '../model/sequence';
 import { ORIGIN, testCharacter, testFrame, testProject, testShape } from '../test/fixtures';
 import type { Rgba } from './color';
 import { DEFAULT_STICKMAN_STYLE } from './scene';
-import { buildSceneLayers } from './scene-layers';
+import { buildSceneLayers, NO_SELECTION } from './scene-layers';
 import { THUMBNAIL_STYLE, thumbnailLayers, thumbnailSize } from './thumbnail';
 import { presetFormat } from '../core/formats';
 
@@ -34,7 +34,7 @@ const characterCapsules = (layers: ReturnType<typeof thumbnailLayers>) =>
 
 describe('thumbnailLayers', () => {
   it('shows each frame like the final rendering of the scene: same colours, zones and positions', () => {
-    const scene = characterCapsules(buildSceneLayers({ project, frame, onion: null, mode: null, selection: { selectedCharacterId: null, selectedNodeId: null, selectedParts: [], selectedShapeId: null }, palette: { stickman: AUTO, accent: AUTO } }));
+    const scene = characterCapsules(buildSceneLayers({ project, frame, onion: null, mode: null, selection: NO_SELECTION, palette: { stickman: AUTO, accent: AUTO } }));
     const thumbnail = characterCapsules(thumbnailLayers(project, frame, AUTO));
     expect(thumbnail.map((c) => c.color)).toEqual(scene.map((c) => c.color));
     expect(thumbnail.map((c) => c.a)).toEqual(scene.map((c) => c.a));

@@ -191,7 +191,7 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     }
     // Les onglets du panneau flottant se montent dans les emplacements qu'il a créés.
     const tabs: Array<[Component, string]> = [
-      [createCharactersTab(context), ids.charactersTab],
+      [createCharactersTab(context, { asset: objectImages.get, onImages: objectImages.onChange }), ids.charactersTab],
       [
         createEnvironmentTab(context, {
           preview: background,

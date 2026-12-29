@@ -3,6 +3,8 @@
 import {
   Brush,
   Check,
+  TrianglesCenterlineDashedVertical,
+  Volleyball,
   FoldHorizontal,
   UnfoldHorizontal,
   ZoomIn,
@@ -117,6 +119,8 @@ const registry = {
   close: X,
   editor: Shapes,
   addCharacter: UserPlus,
+  addObject: Volleyball,
+  flip: TrianglesCenterlineDashedVertical,
   visible: Eye,
   hidden: EyeOff,
   locked: Lock,

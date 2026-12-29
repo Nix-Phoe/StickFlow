@@ -1,0 +1,64 @@
+/* Objets animables (v2.4) : section de l'onglet Personnages et sous-page « Ajouter un objet ». */
+
+.objects-section .character-list[hidden],
+.object-inspector[hidden],
+.object-row__plane[hidden] {
+  display: none;
+}
+
+.objects-section,
+.object-inspector {
+  margin-top: var(--space-2);
+}
+
+.object-row__plane {
+  flex: none;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-fill);
+  color: var(--color-label-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.object-inspector__fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.object-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-half);
+  padding: var(--space-1) var(--space-2);
+}
+
+.object-field .group__label {
+  color: var(--color-label-secondary);
+  font-size: var(--font-size-footnote);
+}
+
+.object-field .appearance__scale-input {
+  width: 100%;
+}
+
+/* Grille : l'objet entier, sans le recadrer, sur le fond de la scène. */
+.object-tile {
+  align-items: stretch;
+}
+
+.object-tile__preview {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-sm);
+  background: var(--color-thumb-bg);
+  object-fit: contain;
+}
+
+.background-page__status.is-warning {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-fill);
+  color: var(--color-label);
+  font-size: var(--font-size-footnote);
+}

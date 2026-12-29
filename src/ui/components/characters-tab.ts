@@ -13,7 +13,10 @@ import { createPartChips } from '../controls/part-chips';
 import { createSlider } from '../controls/slider';
 import { h, ids } from '../dom';
 import { icon } from '../icons';
+import { createPanelStack } from '../panel-stack';
 import { strings } from '../strings';
+import { createObjectPage } from './objects/object-page';
+import { createObjectsSection, type ObjectsSectionOptions } from './objects/objects-section';
 
 const t = strings.characters;
 const a = strings.appearance;
@@ -33,9 +36,10 @@ interface Row {
 /**
  * Onglet « Personnages » du panneau flottant : liste des personnages (vignette, nom modifiable,
  * visibilité, verrou), ajout, actions sur le personnage sélectionné, puis inspecteur Apparence
- * (parties à colorer, couleur, accès à la coloration partielle, taille de 50 à 200 %).
+ * (parties à colorer, couleur, accès à la coloration partielle, taille de 50 à 200 %). Dessous, la
+ * section « Objets » (v2.4), dont la sous-page « Ajouter un objet » glisse par-dessus l'onglet.
  */
-export function createCharactersTab({ bus, store }: ComponentContext): Component {
+export function createCharactersTab({ bus, store }: ComponentContext, objectOptions: ObjectsSectionOptions): Component {
   const cleanups: Array<() => void> = [];
   const rows = new Map<string, Row>();
   const selected = (): Character | undefined =>
@@ -300,7 +304,7 @@ export function createCharactersTab({ bus, store }: ComponentContext): Component
   function renderAppearance(): void {
     const character = selected();
     appearance.hidden = !character;
-    hint.hidden = Boolean(character);
+    hint.hidden = Boolean(character) || store.state.session.selectedObjectId !== null;
     actions.hidden = !character;
     if (!character) return;
     const { characters } = store.state.project.present;
@@ -334,7 +338,20 @@ export function createCharactersTab({ bus, store }: ComponentContext): Component
     originalSize.textContent = a.originalSize(Math.round(size.width * pixelsPerUnit), Math.round(size.height * pixelsPerUnit));
   }
 
-  const root = h('div', { class: 'characters-tab' }, [list, addButton, actions, hint, appearance]);
+  // ---------- Objets (v2.4) ----------
+  const objects = createObjectsSection({ bus, store }, objectOptions);
+  const objectPage = createObjectPage({ bus, store });
+  const objectSlot = h('div', {});
+  objectPage.mount(objectSlot);
+  // Les listes d'abord, puis les réglages de ce qui est sélectionné.
+  const mainPage = h('div', {}, [list, addButton, actions, objects.element, hint, appearance, objects.inspector]);
+  const stack = createPanelStack(
+    'characters-tab',
+    mainPage,
+    { objects: { element: objectSlot, opener: objects.addButton } },
+    store.state.session.objectPage.open ? 'objects' : 'main',
+  );
+  const root = stack.element;
 
   const repaintRows = (): void => rows.forEach(paintRow);
   const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
@@ -345,6 +362,10 @@ export function createCharactersTab({ bus, store }: ComponentContext): Component
     () => colorScheme.removeEventListener('change', repaintRows),
     () => observer.disconnect(),
     () => picker.destroy(),
+    objects.destroy,
+    () => objectPage.destroy(),
+    store.watch((s) => s.session.objectPage.open, (open) => stack.show(open ? 'objects' : 'main')),
+    store.watch((s) => s.session.selectedObjectId, renderAppearance),
     store.watch((s) => s.project.present.characters, syncList),
     store.watch((s) => s.session.selectedCharacterId, syncList),
     store.watch((s) => s.project.present.characters, renderAppearance),

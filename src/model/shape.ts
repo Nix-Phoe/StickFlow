@@ -149,15 +149,17 @@ export function shapeHandles(shape: ShapeGeometry & Pick<Shape, 'kind'>, helper 
   ];
 }
 
-export function pickShapeHandle(shape: Shape, point: Vec2, tolerance: number, helper = 1): ShapeHandle | null {
-  let best: ShapeHandle | null = null;
-  let bestDistance = tolerance;
+/** Poignée la plus proche de `point`, à `tolerance` près, et sa distance. */
+export function pickShapeHandle(
+  shape: ShapeGeometry & Pick<Shape, 'kind'>,
+  point: Vec2,
+  tolerance: number,
+  helper = 1,
+): { handle: ShapeHandle; distance: number } | null {
+  let best: { handle: ShapeHandle; distance: number } | null = null;
   for (const { handle, position } of shapeHandles(shape, helper)) {
     const distance = Math.hypot(position.x - point.x, position.y - point.y);
-    if (distance <= bestDistance) {
-      best = handle;
-      bestDistance = distance;
-    }
+    if (distance <= (best?.distance ?? tolerance)) best = { handle, distance };
   }
   return best;
 }

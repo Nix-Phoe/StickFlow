@@ -1,5 +1,8 @@
 // Manipulation des personnages sur la scène (mode Personnages) : traduit le pointeur et le
-// clavier en sélection (personnage, partie, nœud) et en nouvelles poses de la frame active.
+// clavier en sélection (personnage, partie, nœud) et en nouvelles poses de la frame active. Les
+// objets (v2.4) passent par `object-manipulation`, dans l'ordre de ce qu'on voit :
+// poignées de l'objet sélectionné > poignées du personnage sélectionné > objets de devant >
+// parties des personnages > objets de derrière > cadre d'un personnage.
 // Sans DOM : écoute et émet sur le bus.
 
 import type { AppEventBus, StagePointer } from '../core/events';
@@ -11,6 +14,7 @@ import { pointerToScene, screenToSceneDistance } from '../render/viewport';
 import { pickCharacterTarget, type HitTolerance } from './hit-test';
 import { startNodeDrag, type NodeDrag } from './node-drag';
 import { cycleNode, nudgeNode } from './node-keys';
+import { createObjectManipulation } from './object-manipulation';
 
 /** Rayon de saisie d'une poignée, en pixels CSS : plus large au doigt (cible de 44 px) qu'à la souris. */
 export const HANDLE_HIT_RADIUS_PX = { touch: 22, precise: 12 } as const;
@@ -24,6 +28,9 @@ export interface CharacterManipulationOptions {
 
 export function connectCharacterManipulation({ bus, store }: CharacterManipulationOptions): () => void {
   let drag: { pointerId: number; characterId: string; session: NodeDrag } | null = null;
+  const objects = createObjectManipulation({ bus, store });
+  /** Pointeur qui tient un objet. */
+  let objectPointer: number | null = null;
 
   /** Point de la scène sous le pointeur, selon la vue (zoom et position, v2.3). */
   const toWorld = (p: StagePointer): Vec2 => pointerToScene(p, stageView(store.state), store.state.project.present.format);
@@ -41,10 +48,18 @@ export function connectCharacterManipulation({ bus, store }: CharacterManipulati
   function onDown(pointer: StagePointer): void {
     const { session, project } = store.state;
     const frame = current();
-    if (drag || !frame || session.isPlaying || session.eyedropper || session.editorMode !== 'characters') return;
+    if (drag || objectPointer !== null || !frame || session.isPlaying || session.eyedropper || session.editorMode !== 'characters') return;
 
     const point = toWorld(pointer);
     const hit = pickCharacterTarget(project.present, frame, point, tolerance(pointer), session.selectedCharacterId);
+    const onObject =
+      objects.grabHandle(pointer) ||
+      (hit?.target !== 'node' && objects.grabObject(pointer, 'front')) ||
+      (hit?.target !== 'node' && hit?.target !== 'segment' && objects.grabObject(pointer, 'back'));
+    if (onObject) {
+      objectPointer = pointer.pointerId;
+      return;
+    }
     if (!hit) {
       bus.emit('character:select', { characterId: null });
       return;
@@ -68,6 +83,10 @@ export function connectCharacterManipulation({ bus, store }: CharacterManipulati
   }
 
   function onMove(pointer: StagePointer): void {
+    if (pointer.pointerId === objectPointer) {
+      objects.move(pointer);
+      return;
+    }
     if (!drag || pointer.pointerId !== drag.pointerId) return;
     const frame = current();
     if (!frame) return;
@@ -77,6 +96,12 @@ export function connectCharacterManipulation({ bus, store }: CharacterManipulati
 
   function onUp(pointer: StagePointer): void {
     if (drag && pointer.pointerId === drag.pointerId) drag = null;
+    if (pointer.pointerId === objectPointer) releaseObject();
+  }
+
+  function releaseObject(): void {
+    objects.end();
+    objectPointer = null;
   }
 
   /** Personnage visé au clavier : le sélectionné, sinon le premier qu'on peut manipuler. */
@@ -91,7 +116,9 @@ export function connectCharacterManipulation({ bus, store }: CharacterManipulati
     bus.on('stage:pointer:up', onUp),
     bus.on('playback:play', () => {
       drag = null;
+      releaseObject();
     }),
+    bus.on('object:nudge', ({ dx, dy }) => objects.nudge(dx, dy)),
     bus.on('node:cycle', ({ direction }) => {
       const target = keyboardTarget();
       if (!target || store.state.session.editorMode !== 'characters') return;

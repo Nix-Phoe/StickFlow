@@ -8,6 +8,7 @@ import { activeFrame } from '../core/selectors';
 import type { Store } from '../core/store';
 import { FIT_VIEW, type Vec2, type ViewState } from '../core/types';
 import { characterBounds } from '../model/character';
+import { objectBounds } from '../model/scene-object';
 import { shapeOutline } from '../model/shape';
 import { nextZoomStep, panBy, resolveView, zoomAt, zoomToRect, type ScreenSize } from '../render/viewport';
 
@@ -88,7 +89,7 @@ export function connectViewNavigation({
 
   const screenCenter = (): Vec2 => ({ x: size.width / 2, y: size.height / 2 });
 
-  /** Rectangle de la sélection dans la frame active (personnage ou forme), ou `null`. */
+  /** Rectangle de la sélection dans la frame active (personnage, objet ou forme), ou `null`. */
   function selectionBounds(): { minX: number; minY: number; maxX: number; maxY: number } | null {
     const { project, session } = store.state;
     const shape = project.present.environment.shapes.find((s) => s.id === session.selectedShapeId);
@@ -98,6 +99,9 @@ export function connectViewNavigation({
       const ys = points.map((p) => p.y);
       return { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) };
     }
+    const object = project.present.objects.find((o) => o.id === session.selectedObjectId);
+    const objectPose = object && activeFrame(store.state)?.frame.objects[object.id];
+    if (object && objectPose) return objectBounds(object, objectPose);
     const character = project.present.characters.find((c) => c.id === session.selectedCharacterId);
     const pose = character ? activeFrame(store.state)?.frame.poses[character.id] : undefined;
     return character && pose ? characterBounds(character, pose, STROKE_WIDTH) : null;

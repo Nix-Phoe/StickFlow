@@ -2,18 +2,26 @@ import '../styles/components/canvas-area.css';
 
 import type { StagePointer } from '../../core/events';
 import { stageView } from '../../core/selectors';
-import { NUDGE_FINE_STEP, NUDGE_STEP } from '../../interaction';
+import { NUDGE_FINE_STEP, NUDGE_STEP, OBJECT_NUDGE_FINE_STEP, OBJECT_NUDGE_STEP } from '../../interaction';
 import { createStageGestures, type GesturePointer } from '../../interaction/stage-gestures';
 import { gridSpacing, resolveView, sceneToScreen } from '../../render/viewport';
 import type { Component, ComponentContext } from '../component';
 import { h, ids } from '../dom';
 import { strings } from '../strings';
-import { imageFileOf } from '../transfer';
+import { imageFileOf, imageName } from '../transfer';
 
 /** Molette : une « ligne » en pixels, et vitesse du zoom (bornée pour qu'un cran de souris reste doux). */
 const WHEEL_LINE_PX = 16;
 const WHEEL_ZOOM_SPEED = 0.01;
 const WHEEL_ZOOM_CLAMP = 25;
+
+/** Sens des flèches pour un objet (y vers le haut dans la scène). */
+const OBJECT_KEYS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, 1],
+  ArrowDown: [0, -1],
+};
 
 /**
  * Zone centrale : un `<canvas id="stage">` qui suit la taille de son conteneur
@@ -191,6 +199,16 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
   canvas.addEventListener('keydown', (event) => {
     // Alt + flèche replie ou déplie les images IA de la timeline (v2.3).
     if (event.altKey) return;
+    // Un objet sélectionné (v2.4) : les flèches le déplacent, Échap le désélectionne.
+    if (store.state.session.selectedObjectId) {
+      const by = event.shiftKey ? OBJECT_NUDGE_FINE_STEP : OBJECT_NUDGE_STEP;
+      const [dx, dy] = OBJECT_KEYS[event.key] ?? [0, 0];
+      if (dx !== 0 || dy !== 0) bus.emit('object:nudge', { dx: dx * by, dy: dy * by });
+      else if (event.key === 'Escape') bus.emit('object:select', { objectId: null });
+      else return;
+      event.preventDefault();
+      return;
+    }
     const step = event.shiftKey ? NUDGE_FINE_STEP : NUDGE_STEP;
     switch (event.key) {
       case 'ArrowDown':
@@ -247,7 +265,18 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     if (box) applySize(Math.round(box.inlineSize * pixelRatio), Math.round(box.blockSize * pixelRatio));
   }
 
-  // Arrière-plan (v2.1) : une image déposée sur la scène, ou collée (Ctrl/⌘+V), devient l'arrière-plan.
+  // Une image déposée sur la scène, ou collée (Ctrl/⌘+V), suit le mode d'édition : arrière-plan (v2.1)
+  // en mode Environnement, objet (v2.4) en mode Personnages ; « Mes images » s'ouvre alors, pour
+  // montrer l'avancement et le message éventuel.
+  function importImage(file: File): void {
+    if (store.state.session.editorMode === 'environment') {
+      bus.emit('asset:import', { file, source: 'device' });
+      return;
+    }
+    bus.emit('panel:toggle', { open: true });
+    bus.emit('objects:open', { open: true, tab: 'images' });
+    bus.emit('object:import', { file, name: imageName(file, strings.objects.importedName) });
+  }
   root.addEventListener('dragover', (event) => {
     if (!event.dataTransfer?.types.includes('Files')) return;
     event.preventDefault();
@@ -258,7 +287,7 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     event.preventDefault();
     root.classList.remove('is-dropping');
     const file = imageFileOf(event.dataTransfer);
-    if (file) bus.emit('asset:import', { file, source: 'device' });
+    if (file) importImage(file);
   });
   const onPaste = (event: ClipboardEvent): void => {
     // Un collage dans un champ de saisie reste un collage de texte.
@@ -266,7 +295,7 @@ export function createCanvasArea({ bus, store }: ComponentContext): Component {
     const file = imageFileOf(event.clipboardData);
     if (!file) return;
     event.preventDefault();
-    bus.emit('asset:import', { file, source: 'device' });
+    importImage(file);
   };
   document.addEventListener('paste', onPaste);
   stopWatching.push(

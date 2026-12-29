@@ -106,7 +106,7 @@ describe('handles', () => {
   });
 
   it('finds the handle under the point', () => {
-    expect(pickShapeHandle(box, { x: 19, y: -9 }, 4)).toBe('se');
+    expect(pickShapeHandle(box, { x: 19, y: -9 }, 4)?.handle).toBe('se');
     expect(pickShapeHandle(box, { x: 0, y: 0 }, 4)).toBeNull();
   });
 
@@ -165,6 +165,6 @@ describe('poignée de rotation et zoom (v2.3)', () => {
     const rotate = (helper?: number) => shapeHandles(box, helper).find((h) => h.handle === 'rotate')?.position.y;
     expect(rotate()).toBe(10 + 28);
     expect(rotate(0.5)).toBe(10 + 14);
-    expect(pickShapeHandle(box, { x: 0, y: 24 }, 2, 0.5)).toBe('rotate');
+    expect(pickShapeHandle(box, { x: 0, y: 24 }, 2, 0.5)?.handle).toBe('rotate');
   });
 });

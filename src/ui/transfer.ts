@@ -7,6 +7,12 @@ export function imageFileOf(data: DataTransfer | null): File | null {
   return files.find((file) => file.type.startsWith('image/')) ?? files[0] ?? null;
 }
 
+/** Nom d'un objet importé : celui du fichier sans son extension (une image collée s'appelle toujours « image »). */
+export function imageName(file: File, fallback: string): string {
+  const name = file.name.replace(/\.[^.]+$/, '').trim();
+  return name === '' || name === 'image' ? fallback : name;
+}
+
 /** Extensions proposées par le sélecteur de fichiers d'un projet (v2.2) ; le contenu est vérifié à l'import. */
 export const PROJECT_FILE_ACCEPT = '.stickflow,application/zip';
 

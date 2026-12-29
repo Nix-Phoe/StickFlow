@@ -1,6 +1,6 @@
 # 0008 : objets animables, posés dans chaque image clé et dessinés par une source commune
 
-- Statut : proposé (version 2.4)
+- Statut : accepté (version 2.4)
 - Contexte : ADR 0001 (historique par instantanés), ADR 0002 (images clés seules enregistrées), ADR 0005 (magasin d'assets), ADR 0007 (taille de la scène par transformation)
 
 ## Contexte

@@ -5,7 +5,7 @@
 ## Projet et session
 
 **Projet** :
-L'animation que l'utilisateur crée et sauvegarde : son nom, son IPS, son format de vidéo, ses personnages, ses images clés, son décor, ses couleurs récentes et ses réglages IA. Toute modification d'un Projet peut être annulée.
+L'animation que l'utilisateur crée et sauvegarde : son nom, son IPS, son format de vidéo, ses personnages, ses objets, ses images clés, son décor, ses couleurs récentes et ses réglages IA. Toute modification d'un Projet peut être annulée.
 _Avoid_ : document, fichier, animation (pour désigner l'ensemble)
 
 **Bibliothèque** :
@@ -13,7 +13,7 @@ L'ensemble des Projets enregistrés sur l'appareil, que l'on retrouve sur l'Accu
 _Avoid_ : galerie, historique, fichiers récents
 
 **Fichier de projet (.stickflow)** :
-Un ou plusieurs Projets et leurs images d'arrière-plan réunis dans un seul fichier, pour les garder hors de l'app, les passer à un autre appareil ou les réimporter. Exporter un Projet en donne un ; une **sauvegarde** réunit toute la Bibliothèque, et la **restaurer** ajoute ses Projets à ceux de l'app.
+Un ou plusieurs Projets et leurs images (arrière-plans et objets) réunis dans un seul fichier, pour les garder hors de l'app, les passer à un autre appareil ou les réimporter. Exporter un Projet en donne un ; une **sauvegarde** réunit toute la Bibliothèque, et la **restaurer** ajoute ses Projets à ceux de l'app.
 _Avoid_ : export (qui désigne le GIF, la vidéo ou les PNG), archive, backup
 
 **Stockage protégé** :
@@ -82,6 +82,28 @@ _Avoid_ : bande, dégradé, calque
 Un ensemble de zones de couleur posées d'un coup sur les parties concernées (T-shirt, pull, short, pantalon, chaussures, cheveux).
 _Avoid_ : costume, skin, preset
 
+## Objets
+
+**Objet** :
+Un accessoire de l'animation (épée, ballon, image PNG…), avec un nom, un plan et une pose dans chaque image clé. Comme un personnage, il peut être masqué ou verrouillé. Un Projet peut n'en avoir aucun.
+_Avoid_ : accessoire (qui désigne une catégorie), forme (qui fait partie du décor), sprite (dans les textes)
+
+**Objet intégré** :
+Un des quinze objets dessinés par l'app, rangés en trois catégories : Armes, Sport, Accessoires.
+_Avoid_ : objet par défaut, preset
+
+**Pose d'un objet** :
+Sa position, son angle, sa taille et son retournement dans une image clé. Dans une frame générée, les trois premiers sont interpolés ; le retournement est celui de l'image clé qui précède.
+_Avoid_ : transformation, état
+
+**Plan** :
+La place d'un objet par rapport aux personnages : devant tous, ou derrière tous. Il est le même dans toutes les frames.
+_Avoid_ : calque, profondeur, z-index
+
+**Image d'objet** :
+Un PNG importé comme objet, dont la transparence est conservée, gardé dans le magasin d'assets comme une image d'arrière-plan ; il n'est supprimé qu'avec le dernier Projet qui l'utilise.
+_Avoid_ : asset (dans l'interface), sticker
+
 ## Squelette
 
 **Nœud** :
@@ -99,7 +121,7 @@ _Avoid_ : point de contrôle, handle
 ## Frames
 
 **Frame** :
-Une pose du squelette à un instant de l'animation : une image clé ou une frame générée.
+Les poses des personnages et des objets à un instant de l'animation : une image clé ou une frame générée.
 _Avoid_ : image (sauf dans les textes affichés à l'utilisateur), pose (pour désigner la frame entière)
 
 **Image clé** :

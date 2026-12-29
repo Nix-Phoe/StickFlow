@@ -12,6 +12,7 @@ Toutes les évolutions notables de StickFlow. Les numéros suivent le [versionna
 - Les objets apparaissent à l’identique dans la scène, les vignettes, l’aperçu des cartes et les exports GIF, PNG et vidéo.
 - Une image déposée ou collée sur la scène devient un objet en mode Personnages, et l’arrière-plan en mode Environnement (avant : toujours l’arrière-plan).
 - Une image n’est supprimée de l’appareil que si aucun projet ne l’utilise, ni comme arrière-plan ni comme objet.
+- Modifier une image générée par l’IA n’ajoute plus d’images autour d’elle : elle garde sa place, et le nombre d’images ne change pas. La supprimer rend sa place à l’IA.
 - Fichier de projet version 6 ; les projets et fichiers `.stickflow` des versions précédentes s’ouvrent toujours. Les `.stickflow` contiennent les images des objets.
 
 ## 2.3.1 — Correction du démarrage

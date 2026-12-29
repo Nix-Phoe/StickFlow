@@ -71,6 +71,11 @@ export interface Keyframe {
   poses: Record<string, FramePose>;
   /** Pose de chaque objet, indexée par id d'objet (v2.4). */
   objects: Record<string, ObjectPose>;
+  /**
+   * Frame générée retouchée (v2.4) : sa place (0 à 1, exclus) entre l'image clé ordinaire qui la
+   * précède et la suivante. Elle remplace une frame générée au lieu de s'ajouter aux autres.
+   */
+  at?: number;
 }
 
 // ---------- Objets (v2.4, ADR 0008) ----------

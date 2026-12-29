@@ -132,8 +132,32 @@ describe('connectIntents: frame actions', () => {
     expect(project().keyframes[0]?.id).toBe(first.id);
     expect(active()?.kind).toBe('keyframe');
     expect(poseOf(active(), hero())).toEqual({ torso: 1 });
+    // Modifier une image IA n'en ajoute aucune : elle reste à sa place, les autres aussi.
+    expect(sequence().map((f) => f.kind)).toEqual(['keyframe', 'generated', 'keyframe', 'generated', 'keyframe']);
     bus.emit('history:undo');
     expect(project().keyframes).toHaveLength(2);
+  });
+
+  it('gives a retouched frame back to the AI when it is deleted', () => {
+    const { bus, project, sequence, active, hero } = setup();
+    const before = sequence();
+    bus.emit('frame:select', { index: 1 });
+    bus.emit('frame:pose:change', { frameId: before[1]?.id ?? '', characterId: hero(), pose: { torso: 1 }, rootPosition: { x: 0, y: 0 } });
+    bus.emit('frame:delete');
+    expect(project().keyframes).toHaveLength(2);
+    expect(sequence().map((f) => f.id)).toEqual(before.map((f) => f.id));
+    expect(active()?.id).toBe(before[1]?.id);
+  });
+
+  it('keeps the retouched frames of a deleted keyframe, the first one taking its place', () => {
+    const { bus, project, sequence, hero } = setup();
+    for (const index of [1, 2]) {
+      bus.emit('frame:select', { index });
+      bus.emit('frame:pose:change', { frameId: sequence()[index]?.id ?? '', characterId: hero(), pose: { torso: index }, rootPosition: { x: 0, y: 0 } });
+    }
+    bus.emit('frame:select', { index: 0 });
+    bus.emit('frame:delete');
+    expect(project().keyframes.map((k) => k.at)).toEqual([undefined, expect.closeTo(1 / 3), undefined]);
   });
 
   it('deletes the active keyframe and keeps a valid active frame', () => {

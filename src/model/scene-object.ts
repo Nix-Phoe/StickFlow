@@ -5,7 +5,7 @@ import { BUILTIN_OBJECT_IDS, clamp, LIMITS, type ObjectPose, type ObjectSource, 
 import { normalizeAngle } from './angle';
 import { BUILTIN_OBJECTS } from './builtin-objects';
 import type { Bounds } from './character';
-import { mixAngles, mixer } from './interpolation';
+import { mixAngles, mixer, type SegmentTiming } from './interpolation';
 import { CORNERS, rotateShape, shapeOutline, toLocal, toWorld, type ShapeGeometry, type ShapeHandle } from './shape';
 
 /** Plus long côté d'une image importée à 100 %, en unités du monde. */
@@ -95,8 +95,13 @@ export interface ObjectPoseNeighbours {
  * Pose à la fraction `t` du segment, comme celle d'un personnage (angle par le plus court chemin).
  * Le retournement ne s'interpole pas : il garde celui de l'image clé qui précède.
  */
-export function interpolateObjectPose({ before, from, to, after }: ObjectPoseNeighbours, t: number, curve: SmoothingCurve): ObjectPose {
-  const mix = mixer(t, curve);
+export function interpolateObjectPose(
+  { before, from, to, after }: ObjectPoseNeighbours,
+  t: number,
+  curve: SmoothingCurve,
+  timing?: SegmentTiming,
+): ObjectPose {
+  const mix = mixer(t, curve, timing);
   const value = (read: (pose: ObjectPose) => number): number => mix(read(before), read(from), read(to), read(after));
   return {
     position: { x: value((p) => p.position.x), y: value((p) => p.position.y) },

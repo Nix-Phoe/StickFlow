@@ -25,6 +25,7 @@ const gen = (from: string, to: string, step: number): SequenceFrame => ({
   from,
   to,
   step,
+  at: 0.5,
   poses: {},
   objects: {},
 });

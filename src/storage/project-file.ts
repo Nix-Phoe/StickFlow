@@ -154,7 +154,10 @@ function readKeyframe(value: unknown): Keyframe {
   for (const [id, pose] of Object.entries(record(keyframe.poses, 'poses'))) poses[id] = readPose(pose);
   const objects: Record<string, ObjectPose> = {};
   for (const [id, pose] of Object.entries(record(keyframe.objects, "poses d'objets"))) objects[id] = readObjectPose(pose);
-  return { id: string(keyframe.id, "id d'image clé"), poses, objects };
+  const { at } = keyframe;
+  // Une place invalide est ignorée : la frame retouchée devient une image clé ordinaire.
+  const place = typeof at === 'number' && at > 0 && at < 1 ? { at } : {};
+  return { id: string(keyframe.id, "id d'image clé"), poses, objects, ...place };
 }
 
 function readObjectPose(value: unknown): ObjectPose {

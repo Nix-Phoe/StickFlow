@@ -10,6 +10,7 @@ import {
   type Character,
   type ColorBand,
   type FramePose,
+  type Keyframe,
   type LoopSettings,
   type ObjectPose,
   type ObjectSource,
@@ -45,6 +46,8 @@ export type ProjectChange =
       keyframeId: string;
       poses?: Record<string, FramePose>;
       objects?: Record<string, ObjectPose>;
+      /** Frame générée retouchée : elle garde sa place, sans ajouter de frame (`Keyframe.at`). */
+      at?: number;
       gesture?: string;
     }
   | { type: 'deleteKeyframe'; keyframeId: string }
@@ -160,6 +163,24 @@ export function coalesceKey(change: ProjectChange): string | null {
   }
 }
 
+/**
+ * Retire une image clé. Après une image clé ordinaire, la première frame retouchée prend sa place :
+ * les retouches suivantes sont resituées par rapport à elle.
+ */
+function withoutKeyframe(keyframes: readonly Keyframe[], index: number): Keyframe[] {
+  const rest = keyframes.toSpliced(index, 1);
+  const heir = rest[index];
+  if (keyframes[index]?.at !== undefined || heir?.at === undefined) return rest;
+  const { at: start, ...promoted } = heir;
+  rest[index] = promoted;
+  for (let i = index + 1; i < rest.length; i += 1) {
+    const next = rest[i];
+    if (next?.at === undefined) break;
+    rest[i] = { ...next, at: (next.at - start) / (1 - start) };
+  }
+  return rest;
+}
+
 /** Poses d'une même image clé (et d'un même geste, s'il est donné). */
 function poseKey({ keyframeId, gesture }: { keyframeId: string; gesture?: string }): string {
   return gesture ? `poseKeyframe:${keyframeId}:${gesture}` : `poseKeyframe:${keyframeId}`;
@@ -203,13 +224,14 @@ export function applyToProject(project: Project, change: ProjectChange): Project
         const pose = change.objects?.[id] ?? source.objects[id];
         if (pose) objects[id] = normalizeObjectPose(pose);
       }
-      return { ...project, keyframes: project.keyframes.toSpliced(index + 1, 0, { id: change.keyframeId, poses, objects }) };
+      const inserted: Keyframe = { id: change.keyframeId, poses, objects, ...(change.at === undefined ? {} : { at: change.at }) };
+      return { ...project, keyframes: project.keyframes.toSpliced(index + 1, 0, inserted) };
     }
     case 'deleteKeyframe': {
       const index = project.keyframes.findIndex((k) => k.id === change.keyframeId);
       // Un Projet garde toujours au moins une image clé.
       if (index === -1 || project.keyframes.length <= 1) return project;
-      return { ...project, keyframes: project.keyframes.toSpliced(index, 1) };
+      return { ...project, keyframes: withoutKeyframe(project.keyframes, index) };
     }
     case 'poseKeyframe': {
       const index = project.keyframes.findIndex((k) => k.id === change.keyframeId);

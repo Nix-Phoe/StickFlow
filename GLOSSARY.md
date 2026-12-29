@@ -129,8 +129,12 @@ Une frame posée par l'utilisateur ; c'est la seule sorte de frame enregistrée 
 _Avoid_ : keyframe, frame utilisateur
 
 **Frame générée** :
-Une frame calculée par l'IA entre deux images clés voisines, jamais enregistrée ; la modifier la convertit en image clé.
+Une frame calculée par l'IA entre deux images clés voisines, jamais enregistrée ; la modifier la convertit en image clé, à la même place (frame retouchée).
 _Avoid_ : frame IA, intercalaire
+
+**Frame retouchée** :
+Une frame générée que l'utilisateur a modifiée : une image clé qui garde sa place entre ses deux voisines, sans changer le nombre de frames. La supprimer rend sa place à une frame générée.
+_Avoid_ : frame corrigée, exception
 
 **Groupe d'images IA** :
 Les frames générées qui se suivent entre deux images clés (ou la transition de Répétition), désignées par l'image clé qui les précède. La timeline le replie en une **puce** ou le déplie ; c'est seulement visuel : la lecture et l'export gardent toutes ses frames. Son état est enregistré avec le Projet, hors historique.

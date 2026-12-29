@@ -62,6 +62,18 @@ describe('toProjectFile', () => {
     expect(fromProjectFile(file).ui).toEqual({ aiGroupsDefault: 'collapsed', collapsedAiGroups: {} });
   });
 
+  it('keeps the place of a retouched frame, and ignores an invalid one', () => {
+    const [first] = project.keyframes;
+    if (!first) throw new Error('no keyframe');
+    const read = (at: unknown): number | undefined => {
+      const file = JSON.parse(JSON.stringify(toProjectFile(project)));
+      file.project.keyframes.push({ ...first, id: 'touched', at });
+      return fromProjectFile(file).keyframes.at(-1)?.at;
+    };
+    expect(read(0.25)).toBe(0.25);
+    for (const invalid of [0, 1, -2, 'x', null]) expect(read(invalid)).toBeUndefined();
+  });
+
   it('only stores keyframes, never generated frames', () => {
     expect(Object.keys(toProjectFile(project).project).sort()).toEqual([
       'ai',

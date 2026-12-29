@@ -258,3 +258,41 @@ describe('deriveSequence: plusieurs personnages', () => {
     expect(deriveSequence({ ...p, characters: [character, second] })).not.toBe(before);
   });
 });
+
+describe('deriveSequence: retouched generated frames (`at`)', () => {
+  const touched = (id: string, at: number, x = 0): Keyframe => ({ ...key(id, {}, x), at });
+  const shape = (p: Project): string => deriveSequence(p).map((f) => (f.kind === 'keyframe' ? f.id : '.')).join('');
+
+  it('keeps the number of frames: a retouched frame stays at its rank', () => {
+    expect(shape(project([key('a'), touched('t', 0.25), key('b')]))).toBe('at..b');
+    expect(shape(project([key('a'), touched('t', 0.75), key('b')]))).toBe('a..tb');
+    expect(shape(project([key('a'), touched('t', 0.25), touched('u', 0.75), key('b')]))).toBe('at.ub');
+  });
+
+  it('follows the intensity, never dropping a retouched frame', () => {
+    const keyframes = [key('a'), touched('t', 0.25), touched('u', 0.5), key('b')];
+    expect(shape(project(keyframes, { intensity: 7 }))).toBe('a.t.u...b');
+    expect(shape(project(keyframes, { intensity: 1 }))).toBe('atub');
+    expect(shape(project(keyframes, { enabled: false }))).toBe('atub');
+  });
+
+  it('works in the loop transition, and keeps the retouched frame without the loop', () => {
+    const keyframes = [key('a'), key('b'), touched('t', 0.4)];
+    expect(shape(project(keyframes, { intensity: 1 }, { enabled: true }))).toBe('a.b.t..');
+    expect(shape(project(keyframes, { intensity: 1 }))).toBe('a.bt');
+  });
+
+  it('gives each generated frame its place between the two keyframes', () => {
+    const places = deriveSequence(project([key('a'), touched('t', 0.5), key('b')])).map((f) => (f.kind === 'generated' ? f.at : null));
+    expect(places).toEqual([null, 0.25, null, 0.75, null]);
+  });
+
+  it('does not move the other frames when the pose is unchanged', () => {
+    for (const curve of ['linear', 'ease-in-out', 'smooth'] as const) {
+      const x = (p: Project): number[] => deriveSequence(p).map((f) => f.poses.c?.rootPosition.x ?? Number.NaN);
+      const before = x(project([key('a', {}, 0), key('b', {}, 100)], { curve }));
+      const after = x(project([key('a', {}, 0), touched('t', 0.25, before[1]), key('b', {}, 100)], { curve }));
+      after.forEach((value, i) => expect(Math.abs(value - (before[i] ?? 0))).toBeLessThan(curve === 'linear' ? 1e-9 : 4));
+    }
+  });
+});

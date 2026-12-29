@@ -49,9 +49,10 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
   /**
    * Donne des poses à une frame. Une image clé est posée directement ; une frame générée
    * devient une nouvelle image clé entre ses voisines (avec les poses de tous les personnages et
-   * objets à cet instant), qui devient la frame active.
+   * objets à cet instant), qui devient la frame active. Elle garde sa place parmi les frames
+   * générées, dont le nombre total ne change pas ; seul « + » (`add`) en ajoute.
    */
-  function poseFrame(frame: SequenceFrame, { poses = {}, objects = {} }: Partial<CopiedPoses>, gesture?: string): void {
+  function poseFrame(frame: SequenceFrame, { poses = {}, objects = {} }: Partial<CopiedPoses>, gesture?: string, add = false): void {
     if (frame.kind === 'keyframe') {
       change({ type: 'poseKeyframe', keyframeId: frame.id, poses: { ...poses }, objects: { ...objects }, gesture });
       return;
@@ -64,6 +65,7 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
         keyframeId,
         poses: { ...frame.poses, ...poses },
         objects: { ...frame.objects, ...objects },
+        ...(add ? {} : { at: frame.at }),
         gesture,
       },
       { activeFrameId: keyframeId },
@@ -113,7 +115,7 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('frame:add', () => {
       const frame = current();
       if (!frame) return;
-      if (frame.kind === 'generated') return poseFrame(frame, {});
+      if (frame.kind === 'generated') return poseFrame(frame, {}, undefined, true);
       const keyframeId = createId();
       change({ type: 'insertKeyframe', afterKeyframeId: frame.id, keyframeId }, { activeFrameId: keyframeId });
     }),

@@ -28,10 +28,43 @@ export function catmullRom(p0: number, p1: number, p2: number, p3: number, t: nu
 /** Mélange de quatre valeurs voisines (avant, départ, arrivée, après). */
 export type Mix = (p0: number, p1: number, p2: number, p3: number) => number;
 
+/**
+ * Partie d'un intervalle (entre deux images clés ordinaires) couverte par un segment. Une frame
+ * retouchée coupe l'intervalle en segments inégaux : le rythme de la courbe reste celui de
+ * l'intervalle entier, et la spline tient compte des durées pour rester continue.
+ */
+export interface SegmentSpan {
+  /** Début et fin du segment dans l'intervalle, de 0 à 1. */
+  start: number;
+  end: number;
+  /** Durée une fois la courbe appliquée (1 = intervalle entier). */
+  length: number;
+}
+
+export interface SegmentTiming extends SegmentSpan {
+  /** Durées des segments voisins. */
+  before: number;
+  after: number;
+}
+
+const ease = (t: number, curve: SmoothingCurve): number => (curve === 'ease-in-out' ? easeInOutCubic(t) : t);
+
+export const spanOf = (start: number, end: number, curve: SmoothingCurve): SegmentSpan => ({
+  start,
+  end,
+  length: ease(end, curve) - ease(start, curve),
+});
+
+const WHOLE: SegmentTiming = { start: 0, end: 1, length: 1, before: 1, after: 1 };
+
 /** Mélange à la fraction `t` du segment, selon la courbe. */
-export function mixer(t: number, curve: SmoothingCurve): Mix {
-  const time = curve === 'ease-in-out' ? easeInOutCubic(t) : t;
-  return curve === 'linear' ? (_p0, p1, p2) => p1 + (p2 - p1) * time : (p0, p1, p2, p3) => catmullRom(p0, p1, p2, p3, time);
+export function mixer(t: number, curve: SmoothingCurve, { start, end, length, before, after }: SegmentTiming = WHOLE): Mix {
+  if (curve === 'linear') return (_p0, p1, p2) => p1 + (p2 - p1) * t;
+  const time = (ease(start + (end - start) * t, curve) - ease(start, curve)) / length;
+  // Voisines ramenées à la durée du segment (1 si toutes les durées sont égales).
+  const k0 = (2 * length) / (before + length);
+  const k3 = (2 * length) / (length + after);
+  return (p0, p1, p2, p3) => catmullRom(p2 - (p2 - p0) * k0, p1, p2, p1 + (p3 - p1) * k3, time);
 }
 
 /** Mélange d'angles, déroulés autour du départ pour que la spline ne fasse pas de tour complet. */
@@ -54,8 +87,9 @@ export function interpolatePose(
   t: number,
   curve: SmoothingCurve,
   skeleton: readonly SkeletonNode[],
+  timing?: SegmentTiming,
 ): FramePose {
-  const mix = mixer(t, curve);
+  const mix = mixer(t, curve, timing);
   const pose: Record<string, number> = {};
   for (const id of new Set([...Object.keys(from.pose), ...Object.keys(to.pose)])) {
     const rest = skeleton.find((n) => n.id === id)?.angle ?? 0;

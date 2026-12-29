@@ -78,6 +78,17 @@ describe('createViewHost', () => {
     expect(log).toEqual(['mount home']);
   });
 
+  it('still shows the next route after a view failed to load', async () => {
+    const log: string[] = [];
+    const host = createViewHost(parent, async (route) => {
+      if (route.name === 'editor') throw new Error('fichier introuvable');
+      return { mount: () => log.push('mount home'), destroy: () => log.push('destroy home') };
+    });
+    await expect(host.show({ name: 'editor', projectId: 'p1' })).rejects.toThrow('fichier introuvable');
+    await host.show({ name: 'home' });
+    expect(log).toEqual(['mount home']);
+  });
+
   it('saves the work of the shown view without leaving it (before a reload)', async () => {
     const { host, log } = setup();
     await host.save();

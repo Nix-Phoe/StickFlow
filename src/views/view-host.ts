@@ -53,8 +53,10 @@ export function createViewHost(parent: HTMLElement, create: ViewFactory): ViewHo
   return {
     show(route) {
       latest = route;
-      queue = queue.then(() => apply(route));
-      return queue;
+      const shown = queue.then(() => apply(route));
+      // Une vue qui échoue (fichier introuvable…) ne bloque pas les routes suivantes.
+      queue = shown.catch(() => undefined);
+      return shown;
     },
     async save() {
       await current?.leave?.();

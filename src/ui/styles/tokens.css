@@ -205,6 +205,7 @@
   --duration-fold: 200ms;
   /* Mouvement décoratif lent et continu (stickman de la bannière). */
   --duration-ambient: 3200ms;
+  --delay-boot-help: 6s;                      /* app restée vide au démarrage : message d'aide (v2.3.1) */
   --ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);
   --ease-emphasized: cubic-bezier(0.32, 0.72, 0, 1);
 }

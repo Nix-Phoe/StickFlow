@@ -58,7 +58,8 @@ function start(root: HTMLElement): void {
   // `beforeinstallprompt` peut arriver avant l'affichage de l'accueil : l'installeur l'attend dès maintenant.
   const installer = createInstaller(window);
 
-  const router = createRouter(browserHashPort(), (route) => void host.show(route));
+  // Une vue qui ne se charge pas ouvre la page d'erreur.
+  const router = createRouter(browserHashPort(), (route) => void host.show(route).catch((error: unknown) => report({ reason: error }, error)));
   const navigate = router.navigate;
   // L'éditeur (rendu WebGL, dessin, export) n'est chargé qu'à son ouverture : l'accueil s'affiche plus vite.
   const host = createViewHost(root, async (route) =>

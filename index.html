@@ -13,6 +13,16 @@
   </head>
   <body>
     <div id="app"></div>
+    <!-- Aide au démarrage : visible seulement si l'app reste vide plusieurs secondes (app.css). Sans
+         script, pour s'afficher même quand celui de l'app ne se charge pas. -->
+    <div class="app-boot app-screen">
+      <div class="app-screen__card">
+        <h1 class="app-screen__title">StickFlow met du temps à s’ouvrir</h1>
+        <p class="app-screen__text">Vérifiez votre connexion et fermez les autres onglets de StickFlow, puis rechargez la page (Ctrl + Maj + R sur ordinateur).</p>
+        <p class="app-screen__text">Vos projets restent enregistrés sur cet appareil. N’effacez pas les données du site : cela les supprimerait.</p>
+        <a class="button-primary app-boot__reload" href="/">Recharger</a>
+      </div>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

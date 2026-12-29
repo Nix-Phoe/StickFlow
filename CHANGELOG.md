@@ -2,6 +2,12 @@
 
 Toutes les évolutions notables de StickFlow. Les numéros suivent le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## 2.3.1 — Correction du démarrage
+
+- L’app ne risque plus de rester sur un écran vide après un déploiement : le navigateur ne garde plus en mémoire un fichier « introuvable » de `/assets/`.
+- Si l’app reste vide plusieurs secondes au démarrage, un message explique quoi faire et propose de recharger.
+- Une page qui ne se charge pas ne bloque plus le retour à l’accueil.
+
 ## 2.3.0 — Repli des images IA et taille de la scène avec zoom
 
 - Timeline : les images générées par l’IA entre deux images clés forment un groupe, replié en une puce (nombre d’images, style IA) ou déplié avec une poignée de repli, comme un bloc de code. Bouton « Images IA » pour tout replier ou tout déplier, compteur « images · clés · IA », raccourcis Alt + flèches (avec Maj : tous les groupes).

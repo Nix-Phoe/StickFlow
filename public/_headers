@@ -8,9 +8,11 @@
   Permissions-Policy: accelerometer=(), autoplay=(self), bluetooth=(), browsing-topics=(), camera=(), display-capture=(), fullscreen=(self), geolocation=(), gyroscope=(), hid=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), serial=(), usb=(), web-share=(self), xr-spatial-tracking=()
   Cross-Origin-Opener-Policy: same-origin
 
-# Fichiers avec empreinte (noms changés à chaque version) : gardés un an sans revalidation.
+# Toujours revalidés, même avec une empreinte dans leur nom : Cloudflare pose aussi cet en-tête sur les
+# 404, et un fichier demandé pendant qu'un déploiement se propage resterait « introuvable » un an dans
+# le navigateur (écran vide). Le service worker garde déjà ces fichiers : l'app ne les redemande pas.
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: no-cache
 
 # Toujours revalidés : la page, le service worker et le manifeste annoncent les nouvelles versions.
 /

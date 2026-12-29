@@ -47,6 +47,30 @@
   color: var(--color-label-tertiary);
 }
 
+/* Aide au démarrage (index.html) : seulement si l'app, ou l'éditeur qui se charge, reste vide. */
+.app-boot {
+  display: none;
+}
+
+#app:empty + .app-boot,
+#app:has(> .app:empty) + .app-boot {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  animation: app-boot-in var(--duration-base) var(--delay-boot-help) both;
+}
+
+@keyframes app-boot-in {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+
+.app-boot__reload {
+  text-decoration: none;
+}
+
 /* Erreur globale : une feuille (`.sheet`) au rôle d'alerte. */
 .error-dialog__body {
   display: flex;

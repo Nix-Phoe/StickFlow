@@ -4,13 +4,14 @@
 
 import { aiGroupOf, isGroupCollapsed, splitGroupState, withAllGroups, withGroupState } from '../model/ai-groups';
 import { applyChange, recordRecentColor, redo, undo, updateUi, type ProjectChange, type ProjectHistory } from '../model/project';
+import { flipPose } from '../model/scene-object';
 import { deriveSequence, type SequenceFrame } from '../model/sequence';
 import type { AppEventBus } from './events';
 import { createId } from './id';
 import { activeFrame, sequenceOf } from './selectors';
-import { clearSelection, fitSessionToSequence, selectPart, withPartialPaint, type Session } from './session';
+import { clearSelection, fitSessionToSequence, selectPart, withPartialPaint, type CopiedPoses, type Session } from './session';
 import type { Store } from './store';
-import { clamp, type FramePose } from './types';
+import { clamp, type ObjectPose } from './types';
 
 export interface IntentOptions {
   /** Horloge en millisecondes (injectable pour les tests). */
@@ -47,22 +48,43 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
 
   /**
    * Donne des poses à une frame. Une image clé est posée directement ; une frame générée
-   * devient une nouvelle image clé entre ses voisines (avec les poses de tous les personnages
-   * à cet instant), qui devient la frame active.
+   * devient une nouvelle image clé entre ses voisines (avec les poses de tous les personnages et
+   * objets à cet instant), qui devient la frame active.
    */
-  function poseFrame(frame: SequenceFrame, poses: Readonly<Record<string, FramePose>>): void {
+  function poseFrame(frame: SequenceFrame, { poses = {}, objects = {} }: Partial<CopiedPoses>, gesture?: string): void {
     if (frame.kind === 'keyframe') {
-      change({ type: 'poseKeyframe', keyframeId: frame.id, poses: { ...poses } });
+      change({ type: 'poseKeyframe', keyframeId: frame.id, poses: { ...poses }, objects: { ...objects }, gesture });
       return;
     }
     const keyframeId = createId();
     change(
-      { type: 'insertKeyframe', afterKeyframeId: frame.from, keyframeId, poses: { ...frame.poses, ...poses } },
+      {
+        type: 'insertKeyframe',
+        afterKeyframeId: frame.from,
+        keyframeId,
+        poses: { ...frame.poses, ...poses },
+        objects: { ...frame.objects, ...objects },
+        gesture,
+      },
       { activeFrameId: keyframeId },
     );
     // Le groupe d'images IA se scinde : la seconde moitié garde son état replié ou déplié.
     setProject(updateUi(store.state.project, splitGroupState(store.state.project.present.ui, frame.from, keyframeId)));
   }
+
+  /** Change la pose d'un objet dans une frame. */
+  function poseObject(frame: SequenceFrame | undefined, objectId: string, next: (pose: ObjectPose) => ObjectPose, gesture?: string): void {
+    const pose = frame?.objects[objectId];
+    if (frame && pose) poseFrame(frame, { objects: { [objectId]: next(pose) } }, gesture);
+  }
+
+  /** Point où apparaît un nouvel élément : le centre de la vue zoomée ou déplacée (v2.3), sinon celui de la scène. */
+  function viewCenter(): { x: number; y: number } | undefined {
+    const { view } = store.state.session;
+    return view.zoom === null ? undefined : view.center;
+  }
+
+  const selectObject = (objectId: string | null): Session => ({ ...clearSelection(store.state.session), selectedObjectId: objectId });
 
   /**
    * Repli des images IA (hors historique). Si la frame active se retrouve dans un groupe replié, elle
@@ -91,13 +113,13 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('frame:add', () => {
       const frame = current();
       if (!frame) return;
-      if (frame.kind === 'generated') return poseFrame(frame, frame.poses);
+      if (frame.kind === 'generated') return poseFrame(frame, {});
       const keyframeId = createId();
       change({ type: 'insertKeyframe', afterKeyframeId: frame.id, keyframeId }, { activeFrameId: keyframeId });
     }),
     bus.on('frame:pose:change', ({ frameId, characterId, pose, rootPosition }) => {
       const frame = sequenceOf(store.state).find((f) => f.id === frameId);
-      if (frame) poseFrame(frame, { [characterId]: { pose, rootPosition } });
+      if (frame) poseFrame(frame, { poses: { [characterId]: { pose, rootPosition } } });
     }),
     // Seules les images clés se suppriment : une frame générée découle de ses voisines.
     bus.on('frame:delete', () => {
@@ -113,10 +135,7 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     // ---------- Personnages ----------
     bus.on('character:add', ({ name }) => {
       const characterId = createId();
-      // Il apparaît au centre de la vue actuelle (zoomée ou déplacée, v2.3), pas forcément au centre de la scène.
-      const { view } = store.state.session;
-      const near = view.zoom === null ? undefined : view.center;
-      change({ type: 'addCharacter', characterId, name, near }, selectPart(store.state.session, characterId, null, false));
+      change({ type: 'addCharacter', characterId, name, near: viewCenter() }, selectPart(store.state.session, characterId, null, false));
     }),
     bus.on('character:duplicate', ({ characterId: sourceId, name }) => {
       const characterId = createId();
@@ -140,6 +159,26 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('partialPaint:change', (changes) => setSession((s) => withPartialPaint(s, changes))),
     // Les couleurs récentes ne sont pas une étape d'annulation (voir recordRecentColor).
     bus.on('color:commit', ({ color }) => setProject(recordRecentColor(store.state.project, color))),
+
+    // ---------- Objets (v2.4) ----------
+    bus.on('object:add', ({ source, name }) => {
+      const objectId = createId();
+      change({ type: 'addObject', objectId, name, source, near: viewCenter() }, selectObject(objectId));
+    }),
+    bus.on('object:duplicate', ({ objectId: sourceId, name }) => {
+      const objectId = createId();
+      change({ type: 'duplicateObject', sourceId, objectId, name }, selectObject(objectId));
+    }),
+    bus.on('object:remove', ({ objectId }) => change({ type: 'removeObject', objectId })),
+    bus.on('object:rename', ({ objectId, name }) => change({ type: 'renameObject', objectId, name })),
+    bus.on('object:reorder', ({ objectId, direction }) => change({ type: 'moveObject', objectId, direction })),
+    bus.on('object:visibility', ({ objectId, visible }) => change({ type: 'setObjectVisibility', objectId, visible })),
+    bus.on('object:lock', ({ objectId, locked }) => change({ type: 'setObjectLock', objectId, locked })),
+    bus.on('object:pose', ({ frameId, objectId, changes, gesture }) =>
+      poseObject(sequenceOf(store.state).find((f) => f.id === frameId), objectId, (pose) => ({ ...pose, ...changes }), gesture),
+    ),
+    // Un jeton neuf : deux retournements rapprochés restent deux étapes d'annulation.
+    bus.on('object:flip', ({ objectId }) => poseObject(current(), objectId, flipPose, createId())),
 
     // ---------- Décor ----------
     bus.on('shape:create', ({ shape, gesture }) =>
@@ -169,7 +208,7 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('playback:frame', ({ index }) => setSession({ activeFrameId: frameAt(index)?.id ?? null })),
     bus.on('frame:copy', () => {
       const frame = current();
-      if (frame) setSession({ clipboard: frame.poses });
+      if (frame) setSession({ clipboard: { poses: frame.poses, objects: frame.objects } });
     }),
     bus.on('animation:onion-skin:change', ({ enabled }) => setSession({ onionSkin: enabled })),
     bus.on('node:select', ({ nodeId }) => setSession({ selectedNodeId: nodeId })),
@@ -179,6 +218,7 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
     bus.on('segment:select', ({ characterId, nodeId, additive }) =>
       setSession((s) => selectPart(s, characterId, nodeId, additive)),
     ),
+    bus.on('object:select', ({ objectId }) => setSession(selectObject(objectId))),
     bus.on('shape:select', ({ shapeId }) => setSession((s) => ({ ...clearSelection(s), selectedShapeId: shapeId }))),
     bus.on('playback:play', () => setSession({ isPlaying: true })),
     bus.on('playback:pause', () => setSession({ isPlaying: false })),
@@ -196,6 +236,7 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
               selectedCharacterId: null,
               selectedNodeId: null,
               selectedParts: [],
+              selectedObjectId: null,
               partialPaint: { ...s.partialPaint, open: false },
             },
       ),
@@ -207,6 +248,13 @@ export function connectIntents(bus: AppEventBus, store: Store, { now = Date.now 
         ...s,
         backgroundPage: { open, tab: tab ?? s.backgroundPage.tab },
         stageSizePage: open ? false : s.stageSizePage,
+        assetImport: open ? s.assetImport : { status: 'idle', error: null },
+      })),
+    ),
+    bus.on('objects:open', ({ open, tab }) =>
+      setSession((s) => ({
+        ...s,
+        objectPage: { open, tab: tab ?? s.objectPage.tab },
         assetImport: open ? s.assetImport : { status: 'idle', error: null },
       })),
     ),

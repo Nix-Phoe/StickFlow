@@ -4,7 +4,7 @@ import type { Route } from './router';
 import type { PartialPaintSettings, ViewOptions } from './session';
 import type { BackgroundPatch } from '../model/background';
 import type { StageAnchor, StageTransform } from '../model/stage-resize';
-import type { BackgroundTab } from './session';
+import type { BackgroundTab, ObjectTab } from './session';
 import type {
   AssetErrorCode,
   AssetSource,
@@ -14,6 +14,8 @@ import type {
   ExportFormat,
   ImageCredit,
   LoopSettings,
+  ObjectPose,
+  ObjectSource,
   PlaybackSpeed,
   Shape,
   SmoothingSettings,
@@ -138,6 +140,27 @@ export interface AppEvents {
   'character:reorder': { characterId: string; direction: 1 | -1 };
   'character:visibility': { characterId: string; visible: boolean };
   'character:lock': { characterId: string; locked: boolean };
+
+  // ---------- Objets (v2.4) ----------
+  /** Ouvre (sur un onglet) ou ferme la sous-page « Ajouter un objet » du panneau Personnages. */
+  'objects:open': { open: boolean; tab?: ObjectTab };
+  /** Ajoute un objet au centre de la vue, dans toutes les images clés ; il devient l'objet sélectionné. */
+  'object:add': { source: ObjectSource; name: string };
+  'object:duplicate': { objectId: string; name: string };
+  'object:remove': { objectId: string };
+  'object:select': { objectId: string | null };
+  'object:rename': { objectId: string; name: string };
+  /** Monte (1) ou descend (-1) ; au bord de son plan, l'objet passe devant ou derrière les personnages. */
+  'object:reorder': { objectId: string; direction: 1 | -1 };
+  'object:visibility': { objectId: string; visible: boolean };
+  'object:lock': { objectId: string; locked: boolean };
+  /** Change la pose d'un objet dans une frame (une frame générée devient image clé). */
+  'object:pose': { frameId: string; objectId: string; changes: Partial<ObjectPose>; gesture?: string };
+  /** Retourne l'objet horizontalement sur la frame active. */
+  'object:flip': { objectId: string };
+  /** Déplace l'objet sélectionné au clavier (unités du monde). */
+  'object:nudge': { dx: number; dy: number };
+
   /** Sélectionne une partie d'un personnage (`nodeId` à `null` : le personnage entier) ; Maj = ajouter. */
   'segment:select': { characterId: string; nodeId: string | null; additive: boolean };
   /** Colore des parties (aucune = tout le personnage) ; `null` = couleur automatique. */

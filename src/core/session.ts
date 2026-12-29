@@ -8,6 +8,7 @@ import {
   type EditorMode,
   type ExportFormat,
   type FramePose,
+  type ObjectPose,
   type ProjectSummary,
   type Notice,
   type PlaybackSpeed,
@@ -33,6 +34,16 @@ export const DEFAULT_PARTIAL_PAINT: PartialPaintSettings = { open: false, symmet
 /** Onglets de la sous-page « Arrière-plan » (v2.1). */
 export const BACKGROUND_TABS = ['color', 'builtin', 'device', 'internet'] as const;
 export type BackgroundTab = (typeof BACKGROUND_TABS)[number];
+
+/** Onglets de la sous-page « Ajouter un objet » (v2.4). */
+export const OBJECT_TABS = ['weapons', 'sport', 'accessories', 'images'] as const;
+export type ObjectTab = (typeof OBJECT_TABS)[number];
+
+/** Poses copiées d'une frame : personnages et objets. */
+export interface CopiedPoses {
+  poses: Readonly<Record<string, FramePose>>;
+  objects: Readonly<Record<string, ObjectPose>>;
+}
 
 /** Import d'une image en cours, ou son erreur (annoncée aux lecteurs d'écran). */
 export interface AssetImportState {
@@ -63,6 +74,8 @@ export interface Session {
   /** Parties du personnage sélectionné, colorées par l'inspecteur ; vide = personnage entier. */
   selectedParts: readonly string[];
   selectedShapeId: string | null;
+  /** Objet sélectionné (v2.4) ; jamais en même temps qu'un personnage. */
+  selectedObjectId: string | null;
   isPlaying: boolean;
   playbackSpeed: PlaybackSpeed;
   /** Contexte d'édition de la scène, choisi par l'onglet du panneau flottant (mémorisé). */
@@ -80,8 +93,8 @@ export interface Session {
   drawerOpen: boolean;
   /** Pelure d'oignon : frame précédente affichée en transparence. */
   onionSkin: boolean;
-  /** Poses copiées (une par personnage), prêtes à être collées sur une autre frame. */
-  clipboard: Readonly<Record<string, FramePose>> | null;
+  /** Poses copiées (personnages et objets), prêtes à être collées sur une autre frame. */
+  clipboard: CopiedPoses | null;
   /** Id du projet enregistré en cours d'édition ; `null` s'il n'a jamais été enregistré. */
   documentId: string | null;
   /** Projet tel qu'il a été enregistré ou ouvert, pour savoir s'il a changé depuis. */
@@ -93,6 +106,8 @@ export interface Session {
   exportProgress: number | null;
   /** Sous-page « Arrière-plan » du panneau Environnement (v2.1). */
   backgroundPage: { open: boolean; tab: BackgroundTab };
+  /** Sous-page « Ajouter un objet » du panneau Personnages (v2.4). */
+  objectPage: { open: boolean; tab: ObjectTab };
   /** Sous-page « Taille de la scène » du panneau Environnement (v2.3). */
   stageSizePage: boolean;
   assetImport: AssetImportState;
@@ -121,6 +136,7 @@ export function createSession(): Session {
     selectedNodeId: null,
     selectedParts: [],
     selectedShapeId: null,
+    selectedObjectId: null,
     isPlaying: false,
     playbackSpeed: 1,
     editorMode: 'characters',
@@ -139,6 +155,7 @@ export function createSession(): Session {
     notice: null,
     exportProgress: null,
     backgroundPage: { open: false, tab: 'color' },
+    objectPage: { open: false, tab: 'weapons' },
     stageSizePage: false,
     assetImport: { status: 'idle', error: null },
     recentAssets: [],
@@ -151,7 +168,7 @@ export function createSession(): Session {
 /**
  * Recale la Session quand le Projet ou la séquence change (`previous` → `next`) : si la frame
  * active a disparu, on garde sa place dans la séquence ; une sélection (personnage verrouillé,
- * masqué ou supprimé, nœud, partie ou forme disparus) est effacée. Même objet si rien ne change.
+ * masqué ou supprimé, nœud, partie, forme ou objet disparus) est effacée. Même objet si rien ne change.
  */
 export function fitSessionToSequence(
   session: Session,
@@ -175,14 +192,16 @@ export function fitSessionToSequence(
     session.selectedShapeId !== null && project.environment.shapes.some((s) => s.id === session.selectedShapeId)
       ? session.selectedShapeId
       : null;
+  const selectedObjectId = project.objects.find((o) => o.id === session.selectedObjectId && o.visible && !o.locked)?.id ?? null;
 
   return activeFrameId === session.activeFrameId &&
+    selectedObjectId === session.selectedObjectId &&
     selectedCharacterId === session.selectedCharacterId &&
     selectedNodeId === session.selectedNodeId &&
     selectedParts === session.selectedParts &&
     selectedShapeId === session.selectedShapeId
     ? session
-    : { ...session, activeFrameId, selectedCharacterId, selectedNodeId, selectedParts, selectedShapeId };
+    : { ...session, activeFrameId, selectedCharacterId, selectedNodeId, selectedParts, selectedShapeId, selectedObjectId };
 }
 
 /**
@@ -190,7 +209,7 @@ export function fitSessionToSequence(
  * la partie s'ajoute à celles du même personnage, ou s'en retire si elle y était déjà.
  */
 export function selectPart(session: Session, characterId: string, nodeId: string | null, additive: boolean): Session {
-  const base = { ...session, selectedCharacterId: characterId, selectedShapeId: null };
+  const base = { ...session, selectedCharacterId: characterId, selectedShapeId: null, selectedObjectId: null };
   if (nodeId === null) return { ...base, selectedNodeId: null, selectedParts: [] };
   if (!additive || session.selectedCharacterId !== characterId) {
     return { ...base, selectedNodeId: nodeId, selectedParts: [nodeId] };
@@ -204,7 +223,7 @@ export function selectPart(session: Session, characterId: string, nodeId: string
 
 /** Plus rien de sélectionné (clic dans le vide). */
 export function clearSelection(session: Session): Session {
-  return { ...session, selectedCharacterId: null, selectedNodeId: null, selectedParts: [], selectedShapeId: null };
+  return { ...session, selectedCharacterId: null, selectedNodeId: null, selectedParts: [], selectedShapeId: null, selectedObjectId: null };
 }
 
 /** Met à jour les réglages de la coloration partielle ; une couleur invalide est ignorée. */

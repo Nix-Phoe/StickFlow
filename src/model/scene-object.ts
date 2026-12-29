@@ -42,9 +42,11 @@ export function objectBounds(object: SceneObject, pose: ObjectPose): Bounds {
 
 export function normalizeObjectPose({ position, rotation, scale, flipped }: ObjectPose): ObjectPose {
   const finite = (value: number, fallback = 0): number => (Number.isFinite(value) ? value : fallback);
+  const angle = finite(rotation);
   return {
     position: { x: finite(position.x), y: finite(position.y) },
-    rotation: normalizeAngle(finite(rotation)),
+    // Un angle déjà dans ses bornes n'est pas recalculé : il garderait une erreur d'arrondi.
+    rotation: angle > -Math.PI && angle <= Math.PI ? angle : normalizeAngle(angle),
     scale: boundedScale(finite(scale, 1)),
     flipped: flipped === true,
   };

@@ -3,14 +3,14 @@
 //
 //   stickflow.json          manifeste : format, version, projets (nom, dates), images (taille, crédit)
 //   projects/<id>.json      fichier de projet (même format que la bibliothèque, migré à la lecture)
-//   assets/<id>.<ext>       image d'arrière-plan (PNG, JPEG, WebP ou GIF ; jamais de SVG)
+//   assets/<id>.<ext>       image d'arrière-plan ou d'objet (PNG, JPEG, WebP ou GIF ; jamais de SVG)
 //
 // La lecture vérifie tout avant d'accepter : taille de l'archive et de chaque fichier, chemins
 // attendus seulement, projets par `fromProjectFile` (migration comprise), images par leur contenu.
 
 import { strFromU8, strToU8, unzipSync, zipSync, type Unzipped } from 'fflate';
 
-import type { AssetSource, ImageCredit, Project } from '../core/types';
+import type { AssetSource, AssetUsage, ImageCredit, Project } from '../core/types';
 import { checkImageFile, SNIFF_BYTES } from '../environment/image-import';
 import type { Asset } from './asset-store';
 import { fromProjectFile, toProjectFile } from './project-file';
@@ -34,6 +34,7 @@ const PROJECT_PATH = new RegExp(`^projects/${ID}\\.json$`);
 const ASSET_PATH = new RegExp(`^assets/${ID}\\.(png|jpg|webp|gif)$`);
 const IMAGE_EXTENSIONS: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp', 'image/gif': 'gif' };
 const THUMBNAIL_PATTERN = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]*$/;
+const ASSET_USAGES: readonly AssetUsage[] = ['background', 'object'];
 const ASSET_SOURCES: readonly AssetSource[] = ['device', 'stock', 'url'];
 
 /** Écrit l'archive ; les images déjà compressées sont stockées telles quelles, le JSON est compressé. */
@@ -54,10 +55,10 @@ export async function writeProjectArchive(
       return { id, name, createdAt, updatedAt, path };
     }),
     assets: await Promise.all(
-      assets.map(async ({ id, width, height, mimeType, source, credit, thumbnail, blob }) => {
+      assets.map(async ({ id, width, height, mimeType, source, usage, credit, thumbnail, blob }) => {
         const path = `assets/${safeId(id)}.${IMAGE_EXTENSIONS[mimeType] ?? 'png'}`;
         files[path] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }];
-        return { id, width, height, mimeType, source, ...(credit ? { credit } : {}), thumbnail, path };
+        return { id, width, height, mimeType, source, ...(usage ? { usage } : {}), ...(credit ? { credit } : {}), thumbnail, path };
       }),
     ),
   };
@@ -111,6 +112,7 @@ export async function readProjectArchive(
       throw new ArchiveError('invalid', `${path} : ce n'est pas une image acceptée`);
     }
     const source = ASSET_SOURCES.find((value) => value === entry.source) ?? 'device';
+    const usage = ASSET_USAGES.find((value) => value === entry.usage);
     const credit = readCredit(entry.credit);
     return {
       id: idOf(entry.id),
@@ -118,6 +120,7 @@ export async function readProjectArchive(
       height: sizeOf(entry.height),
       mimeType,
       source,
+      ...(usage ? { usage } : {}),
       ...(credit ? { credit } : {}),
       thumbnail: readThumbnail(entry.thumbnail),
       blob: new Blob([new Uint8Array(content)], { type: mimeType }),

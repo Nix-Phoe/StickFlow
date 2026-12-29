@@ -1,12 +1,12 @@
-// Magasin d'assets (v2.1) : les images d'arrière-plan, gardées en Blob dans un magasin clé-valeur
+// Magasin d'assets (v2.1) : les images d'arrière-plan et d'objets (v2.4), gardées en Blob dans un magasin clé-valeur
 // séparé (IndexedDB « stickflow-assets » en production), jamais en data URL dans le Projet.
 // Un asset est partagé par un projet et ses copies ; il est supprimé avec le dernier projet qui l'utilise.
 
 import { createId } from '../core/id';
-import type { AssetSource, AssetSummary, ImageCredit } from '../core/types';
+import type { AssetSource, AssetSummary, AssetUsage, ImageCredit } from '../core/types';
 import type { KeyValueStore } from './library';
 
-/** Images récentes proposées dans la sous-page « Arrière-plan ». */
+/** Images récentes proposées dans les sous-pages « Arrière-plan » et « Ajouter un objet ». */
 export const RECENT_ASSETS = 8;
 
 export interface NewAsset {
@@ -15,8 +15,9 @@ export interface NewAsset {
   height: number;
   mimeType: string;
   source: AssetSource;
+  usage?: AssetUsage;
   credit?: ImageCredit;
-  /** Petite vignette (JPEG en data URL) des images récentes. */
+  /** Petite vignette (data URL) des images récentes. */
   thumbnail: string | null;
 }
 
@@ -33,8 +34,8 @@ export interface AssetStore {
   get(id: string): Promise<Asset | null>;
   /** Le note comme utilisé maintenant (il remonte dans les récents). */
   touch(id: string): Promise<void>;
-  /** Les plus récemment utilisés d'abord, `RECENT_ASSETS` au plus. */
-  recent(): Promise<AssetSummary[]>;
+  /** Images d'un usage (arrière-plan par défaut), les plus récemment utilisées d'abord, `RECENT_ASSETS` au plus. */
+  recent(usage?: AssetUsage): Promise<AssetSummary[]>;
   /** Supprime, parmi `candidates`, ceux qui ne sont pas dans `used`. */
   removeUnused(candidates: readonly string[], used: ReadonlySet<string>): Promise<void>;
 }
@@ -61,10 +62,10 @@ export function createAssetStore(
       const asset = await read(id);
       if (asset) await store.set(id, { ...asset, usedAt: now() });
     },
-    async recent() {
+    async recent(usage = 'background') {
       const assets = await Promise.all((await store.keys()).map(read));
       return assets
-        .filter((asset): asset is Asset => asset !== null)
+        .filter((asset): asset is Asset => asset !== null && (asset.usage ?? 'background') === usage)
         .sort((a, b) => b.usedAt - a.usedAt || b.createdAt - a.createdAt)
         .slice(0, RECENT_ASSETS)
         .map(summarize);

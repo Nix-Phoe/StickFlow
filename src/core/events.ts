@@ -204,6 +204,10 @@ export interface AppEvents {
   'asset:import': { file: Blob; source: AssetSource; credit?: ImageCredit };
   /** Réapplique une image récente. */
   'asset:apply': { assetId: string };
+  /** Image PNG à garder avec sa transparence, puis à ajouter comme objet (v2.4). */
+  'object:import': { file: Blob; name: string };
+  /** Ajoute un objet à partir d'une image récente. */
+  'object:add-image': { assetId: string; name: string };
   /** Import ou recherche impossible (lu par les lecteurs d'écran). */
   'asset:error': { code: AssetErrorCode };
   /** Recherche dans la banque d'images ; `page` > 1 ajoute les résultats suivants. */

@@ -345,6 +345,7 @@ export const strings = {
     tintColors: { '#000000': 'Noir', '#ffffff': 'Blanc', '#1b2a4a': 'Bleu nuit', '#704214': 'Sépia' } as Record<string, string>,
     errors: {
       unsupported: 'Ce fichier n’est pas une image PNG, JPEG ou WebP.',
+      'not-png': 'Un objet doit être une image PNG.',
       svg: 'Les images SVG ne sont pas acceptées (elles peuvent contenir des scripts).',
       'too-large': 'Cette image dépasse 20 Mo.',
       unreadable: 'Cette image est illisible ou abîmée.',

@@ -8,7 +8,7 @@ import { createMemoryStore } from '../storage/memory-store';
 import { createProjectLibrary } from '../storage/library';
 import { createMemoryPreferences } from '../storage/preferences';
 import { createVideoLibrary } from '../storage/video-store';
-import { testProject } from '../test/fixtures';
+import { testObject, testProject } from '../test/fixtures';
 import { createEventBus } from './events';
 import { DEFAULT_FORMAT, presetFormat } from './formats';
 import { connectHomeIntents, type HomeIntentOptions } from './home-intents';
@@ -123,6 +123,22 @@ describe('connectHomeIntents: projets', () => {
     const { bus, home } = await setup({ library, assets });
     bus.emit('library:duplicate', { projectId: 'p1', name: 'Forêt (copie)' });
     await home.settled();
+    bus.emit('library:delete', { projectId: 'p1' });
+    await home.settled();
+    expect(await assets.get('a1')).not.toBeNull();
+    bus.emit('library:delete', { projectId: 'p2' });
+    await home.settled();
+    expect(await assets.get('a1')).toBeNull();
+  });
+
+  it('never deletes an image still used by an object of another project (v2.4)', async () => {
+    const assets = createAssetStore(createMemoryStore(), { newId: () => 'a1' });
+    await assets.add({ blob: new Blob(['x']), width: 10, height: 10, mimeType: 'image/png', source: 'device', thumbnail: null });
+    const library = createProjectLibrary(createMemoryStore(), { newId: (() => { let n = 0; return () => `p${++n}`; })() });
+    const base = testProject();
+    await library.save({ ...base, environment: { ...base.environment, background: imageBackground('a1') } });
+    await library.save({ ...base, objects: [testObject('o', { visible: false, source: { type: 'image', assetId: 'a1', width: 10, height: 10 } })] });
+    const { bus, home } = await setup({ library, assets });
     bus.emit('library:delete', { projectId: 'p1' });
     await home.settled();
     expect(await assets.get('a1')).not.toBeNull();

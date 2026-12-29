@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Project } from '../core/types';
 import { imageBackground } from '../model/background';
-import { testProject } from '../test/fixtures';
+import { testObject, testProject } from '../test/fixtures';
 import { createAssetStore, type NewAsset } from './asset-store';
 import { createProjectLibrary } from './library';
 import { createMemoryStore } from './memory-store';
@@ -45,6 +45,16 @@ describe('collectProjects', () => {
       { id: plain.id, name: 'Saut', createdAt: plain.createdAt },
     ]);
     expect(collected.assets.map((asset) => asset.id)).toEqual([imageId]);
+  });
+
+  it('gathers the images of the objects too (v2.4)', async () => {
+    const { library, assets } = setup();
+    const { id: background } = await assets.add(image());
+    const { id: hat } = await assets.add(image());
+    const object = testObject('o', { source: { type: 'image', assetId: hat, width: 10, height: 10 } });
+    const { id, assetIds } = await library.save({ ...withImage('Forêt', background), objects: [object] });
+    expect(assetIds).toEqual([background, hat]);
+    expect((await collectProjects([id], { library, assets })).assets.map((a) => a.id)).toEqual([background, hat]);
   });
 
   it('skips an image that is no longer in the store', async () => {

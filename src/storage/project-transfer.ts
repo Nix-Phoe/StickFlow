@@ -4,7 +4,7 @@
 
 import type { Project, ProjectSummary } from '../core/types';
 import { uniqueName } from '../model/new-project';
-import { backgroundAssetIds } from '../model/background';
+import { projectAssetIds, withAssetIds } from '../model/project-assets';
 import type { Asset, AssetStore } from './asset-store';
 import type { ProjectLibrary } from './library';
 import type { ArchivedProject, ProjectArchive } from './archive-file';
@@ -23,9 +23,9 @@ export async function collectProjects(ids: readonly string[], { library, assets 
     const project = await library.load(id);
     const summary = summaries.get(id);
     projects.push({ id, name: project.name, createdAt: summary?.createdAt ?? 0, updatedAt: summary?.updatedAt ?? 0, project });
-    for (const assetId of backgroundAssetIds(project)) {
+    for (const assetId of projectAssetIds(project)) {
       if (images.has(assetId)) continue;
-      // Une image disparue du magasin n'empêche pas l'export : le projet garde son arrière-plan vide.
+      // Une image disparue du magasin n'empêche pas l'export : son arrière-plan ou son objet reste vide.
       const asset = await assets.get(assetId);
       if (asset) images.set(assetId, asset);
     }
@@ -36,7 +36,7 @@ export async function collectProjects(ids: readonly string[], { library, assets 
 /**
  * Ajoute les projets d'une archive à la bibliothèque. Un projet garde son id et ses dates, sauf s'il
  * existe déjà : il devient alors une copie (nouvel id, nom libre suivant). Une image déjà présente
- * (même id) est réutilisée ; les autres rejoignent le magasin, et l'arrière-plan suit leur nouvel id.
+ * (même id) est réutilisée ; les autres rejoignent le magasin, et le projet suit leur nouvel id.
  */
 export async function importProjects(
   archive: ProjectArchive,
@@ -67,10 +67,3 @@ export async function importProjects(
   return imported;
 }
 
-/** L'arrière-plan image suit le nouvel id de son image (inchangé si l'image n'était pas dans l'archive). */
-function withAssetIds(project: Project, assetIds: ReadonlyMap<string, string>): Project {
-  const { background } = project.environment;
-  if (background?.type !== 'image') return project;
-  const assetId = assetIds.get(background.assetId) ?? background.assetId;
-  return { ...project, environment: { ...project.environment, background: { ...background, assetId } } };
-}

@@ -214,6 +214,9 @@ export type Background = ColorBackground | GradientBackground | BuiltinBackgroun
 /** Origine d'une image du magasin d'assets. */
 export type AssetSource = 'device' | 'stock' | 'url';
 
+/** À quoi sert une image (v2.4) : chaque sous-page ne propose que ses images récentes. */
+export type AssetUsage = 'background' | 'object';
+
 /** Description d'une image du magasin d'assets, sans son fichier. */
 export interface AssetSummary {
   id: string;
@@ -221,6 +224,8 @@ export interface AssetSummary {
   height: number;
   mimeType: string;
   source: AssetSource;
+  /** Absent (avant la v2.4) = arrière-plan. */
+  usage?: AssetUsage;
   credit?: ImageCredit;
   /** Petite vignette (JPEG en data URL) pour les images récentes ; `null` si elle n'a pas pu être faite. */
   thumbnail: string | null;
@@ -251,6 +256,7 @@ export interface StockPhoto {
 /** Pourquoi une image n'a pas pu être importée, ou une recherche aboutir. */
 export type AssetErrorCode =
   | 'unsupported'
+  | 'not-png'
   | 'svg'
   | 'too-large'
   | 'unreadable'

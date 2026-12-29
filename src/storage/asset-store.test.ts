@@ -46,6 +46,15 @@ describe('createAssetStore', () => {
     expect(await assets.get('missing')).toBeNull();
   });
 
+  it('keeps the recent images of objects apart from those of backgrounds (v2.4)', async () => {
+    const { assets } = setup();
+    await assets.add(asset());
+    await assets.add(asset({ usage: 'object' }));
+    await assets.add(asset({ usage: 'background' }));
+    expect((await assets.recent('object')).map((a) => a.id)).toEqual(['a2']);
+    expect((await assets.recent()).map((a) => a.id).sort()).toEqual(['a1', 'a3']);
+  });
+
   it('lists the most recently used images first, at most eight', async () => {
     const { assets, later } = setup();
     for (let i = 0; i < RECENT_ASSETS + 2; i += 1) {

@@ -27,6 +27,7 @@ import { connectStageView } from '../render';
 import type { DrawingImage } from '../render/canvas2d';
 import { projectThumbnail } from '../render/thumbnail';
 import { connectProjectStorage, type ProjectLibrary, type ProjectStorage } from '../storage';
+import { createAssetKeeper } from '../storage/asset-keeper';
 import type { AssetStore } from '../storage/asset-store';
 import type { VideoLibrary } from '../storage/video-store';
 import type { Component, ComponentContext } from '../ui/component';
@@ -90,7 +91,16 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     const drawingImage = (): DrawingImage => ({ image: drawing.canvas, bounds: drawing.bounds });
     const thumbnail = (project: Project): string | null => projectThumbnail(project, drawingImage(), background.image());
     // La vignette de l'accueil est régénérée à chaque sauvegarde, à partir de la première frame.
-    storage = connectProjectStorage({ bus, store: editorStore, library, thumbnail });
+    // Une image du projet supprimée ailleurs (autre onglet) est remise avant d'enregistrer.
+    const keeper = createAssetKeeper(assets);
+    const rememberAssets = (project: Project): void =>
+      void keeper.remember(project).catch((error: unknown) => console.error('[assets] Images du projet illisibles :', error));
+    rememberAssets(initial.project.present);
+    cleanups.push(
+      editorStore.watch((s) => s.project.present.objects, () => rememberAssets(editorStore.state.project.present)),
+      editorStore.watch((s) => s.project.present.environment.background, () => rememberAssets(editorStore.state.project.present)),
+    );
+    storage = connectProjectStorage({ bus, store: editorStore, library, thumbnail, restoreAssets: keeper.restore });
     // Recherche d'images : l'adresse du proxy vient de l'environnement de build (.env.local).
     const stockClient = createStockClient({ baseUrl: import.meta.env.VITE_IMAGE_PROXY_URL || '/api', searchEnabled: import.meta.env.VITE_STOCK_SEARCH === 'on' });
     const importer = connectAssetImporter({ bus, store: editorStore, assets, process: processImageOffThread });

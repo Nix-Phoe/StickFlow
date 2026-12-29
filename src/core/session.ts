@@ -49,6 +49,8 @@ export interface CopiedPoses {
 export interface AssetImportState {
   status: 'idle' | 'busy' | 'error';
   error: AssetErrorCode | null;
+  /** Image d'objet ajoutée malgré un défaut : aucun pixel transparent (v2.4). */
+  warning?: 'opaque';
 }
 
 /** Recherche dans la banque d'images (onglet Internet). */
@@ -113,6 +115,8 @@ export interface Session {
   assetImport: AssetImportState;
   /** Images récemment appliquées (magasin d'assets), les plus récentes d'abord. */
   recentAssets: AssetSummary[];
+  /** Images d'objets récentes (v2.4). */
+  recentObjectAssets: AssetSummary[];
   stock: StockState;
   /** Vue de l'éditeur (v2.3) : zoom et position ; jamais enregistrée, « Ajuster » à l'ouverture. */
   view: ViewState;
@@ -159,6 +163,7 @@ export function createSession(): Session {
     stageSizePage: false,
     assetImport: { status: 'idle', error: null },
     recentAssets: [],
+    recentObjectAssets: [],
     stock: EMPTY_STOCK,
     view: FIT_VIEW,
     viewOptions: { hand: false, fitDuringPlayback: false },

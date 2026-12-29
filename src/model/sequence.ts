@@ -1,7 +1,7 @@
 // Séquence affichée et jouée : les images clés, entre elles les frames générées par la
 // Fluidité, et après la dernière la transition de Répétition vers la première.
 // Dérivée, jamais enregistrée (ADR 0002) : les images clés restent intactes.
-// Chaque personnage est interpolé indépendamment.
+// Chaque personnage et chaque objet est interpolé indépendamment.
 // Pur et mémoïsé : tant que ses entrées ne changent pas, chaque frame garde le même objet.
 
 import type {
@@ -9,18 +9,23 @@ import type {
   FramePose,
   Keyframe,
   LoopSettings,
+  ObjectPose,
   Project,
+  SceneObject,
   SkeletonNode,
   SmoothingCurve,
   SmoothingSettings,
 } from '../core/types';
 import { interpolatePose } from './interpolation';
+import { interpolateObjectPose, REST_OBJECT_POSE } from './scene-object';
 
 interface SequenceFrameBase {
   /** Stable : id de l'image clé, ou « de → vers #rang » pour une frame générée. */
   id: string;
   /** Pose de chaque personnage, indexée par id de personnage. */
   poses: Readonly<Record<string, FramePose>>;
+  /** Pose de chaque objet, indexée par id d'objet (v2.4). */
+  objects: Readonly<Record<string, ObjectPose>>;
 }
 
 export type SequenceFrame =
@@ -35,11 +40,14 @@ export type SequenceFrame =
 
 /**
  * Ce dont dépend l'interpolation : les personnages et leurs squelettes (pas leur apparence,
- * pour qu'un changement de couleur ou de nom ne recalcule rien).
+ * pour qu'un changement de couleur ou de nom ne recalcule rien), puis les objets (sans squelette).
  */
-type Rig = ReadonlyArray<readonly [id: string, skeleton: readonly SkeletonNode[]]>;
+type Rig = ReadonlyArray<readonly [id: string, skeleton: readonly SkeletonNode[] | null]>;
 
-const rigOf = (characters: readonly Character[]): Rig => characters.map((c) => [c.id, c.skeleton] as const);
+const rigOf = (characters: readonly Character[], objects: readonly SceneObject[]): Rig => [
+  ...characters.map((c) => [c.id, c.skeleton] as const),
+  ...objects.map((o) => [o.id, null] as const),
+];
 
 function sameRig(a: Rig, b: Rig): boolean {
   return a.length === b.length && a.every(([id, skeleton], i) => b[i]?.[0] === id && b[i]?.[1] === skeleton);
@@ -68,7 +76,7 @@ let last: {
 export function deriveSequence(project: Project): readonly SequenceFrame[] {
   const { keyframes } = project;
   const { smoothing, loop } = project.ai;
-  const rig = rigOf(project.characters);
+  const rig = rigOf(project.characters, project.objects);
   if (last && last.keyframes === keyframes && sameRig(last.rig, rig) && last.smoothing === smoothing && last.loop === loop) {
     return last.sequence;
   }
@@ -115,7 +123,7 @@ const keyframeFrames = new WeakMap<Keyframe, SequenceFrame>();
 function keyframeFrame(keyframe: Keyframe): SequenceFrame {
   let frame = keyframeFrames.get(keyframe);
   if (!frame) {
-    frame = { kind: 'keyframe', id: keyframe.id, poses: keyframe.poses };
+    frame = { kind: 'keyframe', id: keyframe.id, poses: keyframe.poses, objects: keyframe.objects };
     keyframeFrames.set(keyframe, frame);
   }
   return frame;
@@ -156,12 +164,18 @@ function segment(neighbours: SegmentNeighbours, count: number, curve: SmoothingC
   for (let step = 1; step <= count; step += 1) {
     const t = step / (count + 1);
     const poses: Record<string, FramePose> = {};
+    const objects: Record<string, ObjectPose> = {};
     for (const [id, skeleton] of rig) {
+      if (!skeleton) {
+        const at = (keyframe: Keyframe): ObjectPose => keyframe.objects[id] ?? REST_OBJECT_POSE;
+        objects[id] = interpolateObjectPose({ before: at(before), from: at(from), to: at(to), after: at(after) }, t, curve);
+        continue;
+      }
       // Un personnage sans pose dans une image clé (projet en cours de réparation) part du repos.
       const at = (keyframe: Keyframe): FramePose => keyframe.poses[id] ?? REST;
       poses[id] = interpolatePose({ before: at(before), from: at(from), to: at(to), after: at(after) }, t, curve, skeleton);
     }
-    frames.push({ kind: 'generated', id: `${from.id}→${to.id}#${step}`, from: from.id, to: to.id, step, poses });
+    frames.push({ kind: 'generated', id: `${from.id}→${to.id}#${step}`, from: from.id, to: to.id, step, poses, objects });
   }
   segments.set(from, { neighbours, count, curve, rig, frames });
   return frames;

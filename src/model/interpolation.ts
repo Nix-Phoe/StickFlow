@@ -25,6 +25,23 @@ export function catmullRom(p0: number, p1: number, p2: number, p3: number, t: nu
   return 0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (3 * p1 - p0 - 3 * p2 + p3) * t3);
 }
 
+/** Mélange de quatre valeurs voisines (avant, départ, arrivée, après). */
+export type Mix = (p0: number, p1: number, p2: number, p3: number) => number;
+
+/** Mélange à la fraction `t` du segment, selon la courbe. */
+export function mixer(t: number, curve: SmoothingCurve): Mix {
+  const time = curve === 'ease-in-out' ? easeInOutCubic(t) : t;
+  return curve === 'linear' ? (_p0, p1, p2) => p1 + (p2 - p1) * time : (p0, p1, p2, p3) => catmullRom(p0, p1, p2, p3, time);
+}
+
+/** Mélange d'angles, déroulés autour du départ pour que la spline ne fasse pas de tour complet. */
+export function mixAngles(mix: Mix, before: number, from: number, to: number, after: number): number {
+  const p0 = from + normalizeAngle(before - from);
+  const p2 = from + normalizeAngle(to - from);
+  const p3 = p2 + normalizeAngle(after - to);
+  return mix(p0, from, p2, p3);
+}
+
 /**
  * Pose à la fraction `t` (0 → 1) du segment `from` → `to`.
  * - `linear` : droite entre les deux images clés ;
@@ -38,22 +55,12 @@ export function interpolatePose(
   curve: SmoothingCurve,
   skeleton: readonly SkeletonNode[],
 ): FramePose {
-  const time = curve === 'ease-in-out' ? easeInOutCubic(t) : t;
-  const mix: (p0: number, p1: number, p2: number, p3: number) => number =
-    curve === 'linear'
-      ? (_p0, p1, p2) => p1 + (p2 - p1) * time
-      : (p0, p1, p2, p3) => catmullRom(p0, p1, p2, p3, time);
-
+  const mix = mixer(t, curve);
   const pose: Record<string, number> = {};
   for (const id of new Set([...Object.keys(from.pose), ...Object.keys(to.pose)])) {
     const rest = skeleton.find((n) => n.id === id)?.angle ?? 0;
     const angle = (frame: FramePose): number => frame.pose[id] ?? rest;
-    // Déroule les angles autour de `from` pour que la spline ne fasse pas de tour complet.
-    const p1 = angle(from);
-    const p0 = p1 + normalizeAngle(angle(before) - p1);
-    const p2 = p1 + normalizeAngle(angle(to) - p1);
-    const p3 = p2 + normalizeAngle(angle(after) - angle(to));
-    pose[id] = mix(p0, p1, p2, p3);
+    pose[id] = mixAngles(mix, angle(before), angle(from), angle(to), angle(after));
   }
 
   const axis = (read: (frame: FramePose) => number): number => mix(read(before), read(from), read(to), read(after));

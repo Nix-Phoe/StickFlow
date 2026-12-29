@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_FORMAT, FORMAT_PRESETS, presetFormat } from '../core/formats';
 import type { Background, Project } from '../core/types';
 import { imageBackground } from '../model/background';
-import { testCharacter, testFrame, testProject, testShape } from '../test/fixtures';
+import { testCharacter, testFrame, testObject, testObjectPose, testProject, testShape } from '../test/fixtures';
 import { fromProjectFile, PROJECT_FILE_FORMAT, PROJECT_FILE_VERSION, ProjectFileError, toProjectFile } from './project-file';
 
 const project: Project = testProject({
@@ -42,11 +42,11 @@ type Editable = { project: Record<string, unknown> & { keyframes: unknown[]; cha
 const editable = (): Editable => reread(toProjectFile(project)) as Editable;
 
 describe('toProjectFile', () => {
-  it('tags the file with its format and version 5', () => {
+  it('tags the file with its format and version 6', () => {
     const file = toProjectFile(project);
     expect(file.format).toBe(PROJECT_FILE_FORMAT);
-    expect(file.version).toBe(5);
-    expect(PROJECT_FILE_VERSION).toBe(5);
+    expect(file.version).toBe(6);
+    expect(PROJECT_FILE_VERSION).toBe(6);
   });
 
   it('keeps the AI frame groups state, without groups whose keyframe is gone', () => {
@@ -71,6 +71,7 @@ describe('toProjectFile', () => {
       'fps',
       'keyframes',
       'name',
+      'objects',
       'recentColors',
       'ui',
     ]);
@@ -194,6 +195,17 @@ describe('fromProjectFile', () => {
   it('keeps out-of-range numbers for the Projet module to clamp', () => {
     const file = reread(toProjectFile({ ...project, fps: 500 }));
     expect(fromProjectFile(file).fps).toBe(500);
+  });
+
+  it('keeps objects and their poses (version 6), and rejects unknown ones', () => {
+    const objects = [testObject('o', { plane: 'back' }), testObject('i', { source: { type: 'image', assetId: 'a1', width: 30, height: 20 } })];
+    const poses = { o: testObjectPose({ flipped: true, scale: 2 }), i: testObjectPose() };
+    const withObjects = testProject({ objects, keyframes: [{ ...testFrame('f1'), objects: poses }] });
+    expect(fromProjectFile(reread(toProjectFile(withObjects)))).toEqual(withObjects);
+    for (const source of [{ type: 'builtin', id: 'laser' }, { type: 'image', assetId: 'a', width: 0, height: 5 }, { type: 'video' }]) {
+      const file = reread(toProjectFile({ ...withObjects, objects: [{ ...testObject('o'), source: source as never }] }));
+      expect(() => fromProjectFile(file)).toThrow(ProjectFileError);
+    }
   });
 
   it('opens a version 1 project (single skeleton) as a project with one character', () => {

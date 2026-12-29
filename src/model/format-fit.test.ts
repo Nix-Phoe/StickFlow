@@ -14,7 +14,7 @@ describe('frameWorldSize', () => {
 describe('outOfFrame', () => {
   it('finds nothing outside when everything fits', () => {
     const project = testProject({ environment: { background: null, shapes: [testShape('s1')], drawing: { tiles: {} } } });
-    expect(outOfFrame(project, presetFormat('vertical'))).toEqual({ characters: [], shapes: [] });
+    expect(outOfFrame(project, presetFormat('vertical'))).toEqual({ characters: [], objects: [], shapes: [] });
   });
 
   it('lists the characters that leave the frame in at least one keyframe', () => {

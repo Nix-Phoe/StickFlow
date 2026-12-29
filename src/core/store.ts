@@ -84,9 +84,10 @@ export function createInitialState(projectName: string, skeleton: SkeletonNode[]
     fps: 12,
     format: DEFAULT_FORMAT,
     characters: [{ id: characterId, name: characterName, visible: true, locked: false, skeleton, appearance: { ...DEFAULT_APPEARANCE } }],
+    objects: [],
     keyframes: [
-      { id: createId(), poses: { [characterId]: { pose: {}, rootPosition: rest } } },
-      { id: createId(), poses: { [characterId]: { pose: { ...WAVE_POSE }, rootPosition: rest } } },
+      { id: createId(), poses: { [characterId]: { pose: {}, rootPosition: rest } }, objects: {} },
+      { id: createId(), poses: { [characterId]: { pose: { ...WAVE_POSE }, rootPosition: rest } }, objects: {} },
     ],
     environment: { background: null, shapes: [], drawing: { tiles: {} } },
     recentColors: [],

@@ -27,6 +27,7 @@ const key = (id: string, pose: Record<string, number> = {}, x = 0, other?: Recor
     c: { pose, rootPosition: { x, y: 0 } },
     ...(other ? { d: { pose: other, rootPosition: { x: 50, y: 0 } } } : {}),
   },
+  objects: {},
 });
 
 function project(
@@ -39,6 +40,7 @@ function project(
     fps: 12,
     format: DEFAULT_FORMAT,
     characters: [character],
+    objects: [],
     keyframes,
     environment: { background: null, shapes: [], drawing: { tiles: {} } },
     recentColors: [],

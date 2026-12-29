@@ -28,7 +28,7 @@ const project: Project = testProject({
   keyframes: [testFrame('f1', {}, ORIGIN, { c2: { pose: {}, rootPosition: { x: 100, y: 0 } } })],
   environment: { background: null, shapes: [testShape('s1', { fill: '#00ff00' })], drawing: { tiles: {} } },
 });
-const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {} };
+const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {}, objects: {} };
 
 function layers(overrides: Partial<SceneLayersInput> = {}): SceneLayer[] {
   return buildSceneLayers({

@@ -26,8 +26,8 @@ const project: Project = testProject({
   keyframes: [testFrame('f1', { upperArmL: 0.4 }, ORIGIN, { hidden: { pose: {}, rootPosition: ORIGIN } })],
   environment: { background: null, shapes: [testShape('s1', { fill: '#00ff00' })], drawing: { tiles: {} } },
 });
-const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {} };
-const generated: SequenceFrame = { kind: 'generated', id: 'g1', poses: frame.poses, from: 'f1', to: 'f2', step: 1 };
+const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {}, objects: {} };
+const generated: SequenceFrame = { kind: 'generated', id: 'g1', poses: frame.poses, objects: {}, from: 'f1', to: 'f2', step: 1 };
 
 const characterCapsules = (layers: ReturnType<typeof thumbnailLayers>) =>
   layers.flatMap((l) => (l.kind === 'capsules' && l.role === 'characters' ? l.capsules : []));

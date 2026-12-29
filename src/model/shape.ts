@@ -125,7 +125,7 @@ export function pickShape(shapes: readonly Shape[], point: Vec2, tolerance: numb
 
 // ---------- Poignées ----------
 
-const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
+export const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
   ['nw', -1, 1],
   ['ne', 1, 1],
   ['se', 1, -1],

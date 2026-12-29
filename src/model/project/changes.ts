@@ -11,7 +11,10 @@ import {
   type ColorBand,
   type FramePose,
   type LoopSettings,
+  type ObjectPose,
+  type ObjectSource,
   type Project,
+  type SceneObject,
   type Shape,
   type SmoothingSettings,
   type Vec2,
@@ -19,6 +22,7 @@ import {
 import { normalizeProjectUi } from '../ai-groups';
 import { mergeBackground, normalizeBackground, type BackgroundPatch } from '../background';
 import { createCharacter, DUPLICATE_OFFSET, placeNewCharacter } from '../character';
+import { newObjectPose, normalizeObjectPose, normalizeObjectSource, sameObjectPose, sortByPlane } from '../scene-object';
 import { applyStageTransform, isIdentity, type StageTransform } from '../stage-resize';
 import { normalizeBands } from '../color-bands';
 import { normalizeHex } from '../color';
@@ -35,10 +39,20 @@ export type ProjectChange =
    * Insère l'image clé `keyframeId` juste après `afterKeyframeId`, avec les poses données
    * (conversion d'une frame générée) ; les personnages sans pose donnée copient la précédente.
    */
-  | { type: 'insertKeyframe'; afterKeyframeId: string; keyframeId: string; poses?: Record<string, FramePose> }
+  | {
+      type: 'insertKeyframe';
+      afterKeyframeId: string;
+      keyframeId: string;
+      poses?: Record<string, FramePose>;
+      objects?: Record<string, ObjectPose>;
+      gesture?: string;
+    }
   | { type: 'deleteKeyframe'; keyframeId: string }
-  /** Change la pose des personnages donnés dans une image clé ; les autres ne bougent pas. */
-  | { type: 'poseKeyframe'; keyframeId: string; poses: Record<string, FramePose> }
+  /**
+   * Change la pose des personnages et des objets donnés dans une image clé ; les autres ne bougent pas.
+   * `gesture` : deux gestes sur la scène ne forment jamais une seule étape d'annulation.
+   */
+  | { type: 'poseKeyframe'; keyframeId: string; poses: Record<string, FramePose>; objects?: Record<string, ObjectPose>; gesture?: string }
   // ---------- Personnages ----------
   /**
    * Ajoute un stickman de base au-dessus des autres, dans sa pose de repos, à une place libre autour
@@ -58,6 +72,16 @@ export type ProjectChange =
   | { type: 'setCharacterScale'; characterId: string; scale: number }
   /** Remplace les zones de couleur des parties données (liste vide : plus de zone sur cette partie). */
   | { type: 'setPartBands'; characterId: string; bands: Record<string, readonly ColorBand[]> }
+  // ---------- Objets (v2.4) ----------
+  /** Ajoute un objet devant les personnages, dans toutes les images clés, à une place libre autour de `near`. */
+  | { type: 'addObject'; objectId: string; name: string; source: ObjectSource; near?: Vec2 }
+  | { type: 'duplicateObject'; sourceId: string; objectId: string; name: string }
+  | { type: 'removeObject'; objectId: string }
+  | { type: 'renameObject'; objectId: string; name: string }
+  /** Monte (1) ou descend (-1) d'un rang ; au bord de son plan, l'objet passe de l'autre côté des personnages. */
+  | { type: 'moveObject'; objectId: string; direction: 1 | -1 }
+  | { type: 'setObjectVisibility'; objectId: string; visible: boolean }
+  | { type: 'setObjectLock'; objectId: string; locked: boolean }
   // ---------- Décor ----------
   /** `gesture` : jeton d'un geste sur la scène, pour qu'un geste forme une étape d'annulation, et pas plus. */
   | { type: 'addShape'; shape: Shape; gesture?: string }
@@ -94,10 +118,12 @@ export function coalesceKey(change: ProjectChange): string | null {
       return fields.some((field) => TOGGLES.has(field)) ? null : `${change.type}:${fields.join(',')}`;
     }
     case 'poseKeyframe':
-      return `poseKeyframe:${change.keyframeId}`;
+      return poseKey(change);
     // Insérer avec une pose, c'est déjà poser : les poses qui suivent rejoignent la même étape.
     case 'insertKeyframe':
-      return change.poses ? `poseKeyframe:${change.keyframeId}` : null;
+      return change.poses ? poseKey(change) : null;
+    case 'renameObject':
+      return `renameObject:${change.objectId}`;
     case 'renameCharacter':
     case 'setCharacterScale':
       return `${change.type}:${change.characterId}`;
@@ -122,10 +148,21 @@ export function coalesceKey(change: ProjectChange): string | null {
     case 'moveCharacter':
     case 'setCharacterVisibility':
     case 'setCharacterLock':
+    case 'addObject':
+    case 'duplicateObject':
+    case 'removeObject':
+    case 'moveObject':
+    case 'setObjectVisibility':
+    case 'setObjectLock':
     case 'removeShape':
     case 'paintDrawing':
       return null;
   }
+}
+
+/** Poses d'une même image clé (et d'un même geste, s'il est donné). */
+function poseKey({ keyframeId, gesture }: { keyframeId: string; gesture?: string }): string {
+  return gesture ? `poseKeyframe:${keyframeId}:${gesture}` : `poseKeyframe:${keyframeId}`;
 }
 
 export function applyToProject(project: Project, change: ProjectChange): Project {
@@ -161,7 +198,12 @@ export function applyToProject(project: Project, change: ProjectChange): Project
         const pose = change.poses?.[id] ?? source.poses[id];
         if (pose) poses[id] = copyPose(pose);
       }
-      return { ...project, keyframes: project.keyframes.toSpliced(index + 1, 0, { id: change.keyframeId, poses }) };
+      const objects: Record<string, ObjectPose> = {};
+      for (const { id } of project.objects) {
+        const pose = change.objects?.[id] ?? source.objects[id];
+        if (pose) objects[id] = normalizeObjectPose(pose);
+      }
+      return { ...project, keyframes: project.keyframes.toSpliced(index + 1, 0, { id: change.keyframeId, poses, objects }) };
     }
     case 'deleteKeyframe': {
       const index = project.keyframes.findIndex((k) => k.id === change.keyframeId);
@@ -173,10 +215,15 @@ export function applyToProject(project: Project, change: ProjectChange): Project
       const index = project.keyframes.findIndex((k) => k.id === change.keyframeId);
       const keyframe = project.keyframes[index];
       const known = Object.entries(change.poses).filter(([id]) => hasCharacter(project, id));
-      if (!keyframe || known.length === 0) return project;
+      const moved = Object.entries(change.objects ?? {}).flatMap(([id, pose]) => {
+        const next = normalizeObjectPose(pose);
+        return hasObject(project, id) && !sameObjectPose(next, keyframe?.objects[id]) ? [[id, next] as const] : [];
+      });
+      if (!keyframe || (known.length === 0 && moved.length === 0)) return project;
       const poses = { ...keyframe.poses };
       for (const [id, pose] of known) poses[id] = copyPose(pose);
-      return { ...project, keyframes: project.keyframes.with(index, { ...keyframe, poses }) };
+      const objects = moved.length > 0 ? { ...keyframe.objects, ...Object.fromEntries(moved) } : keyframe.objects;
+      return { ...project, keyframes: project.keyframes.with(index, { ...keyframe, poses, objects }) };
     }
 
     case 'addCharacter': {
@@ -281,6 +328,66 @@ export function applyToProject(project: Project, change: ProjectChange): Project
       );
     }
 
+    case 'addObject': {
+      const source = normalizeObjectSource(change.source);
+      if (!source || hasObject(project, change.objectId)) return project;
+      const name = cleanName(change.name, LIMITS.characterNameLength) ?? '';
+      const object: SceneObject = { id: change.objectId, name, visible: true, locked: false, plane: 'front', source };
+      const occupied = Object.values(project.keyframes[0]?.objects ?? {}).map((p) => p.position);
+      const pose = newObjectPose(placeNewCharacter(occupied, change.near));
+      return {
+        ...project,
+        objects: [...project.objects, object],
+        keyframes: project.keyframes.map((k) => ({ ...k, objects: { ...k.objects, [object.id]: pose } })),
+      };
+    }
+    case 'duplicateObject': {
+      const index = project.objects.findIndex((o) => o.id === change.sourceId);
+      const source = project.objects[index];
+      if (!source || hasObject(project, change.objectId)) return project;
+      const copy: SceneObject = { ...source, id: change.objectId, name: cleanName(change.name, LIMITS.characterNameLength) ?? source.name };
+      return {
+        ...project,
+        objects: project.objects.toSpliced(index + 1, 0, copy),
+        keyframes: project.keyframes.map((k) => {
+          const pose = k.objects[source.id];
+          if (!pose) return k;
+          const position = { x: pose.position.x + DUPLICATE_OFFSET.x, y: pose.position.y + DUPLICATE_OFFSET.y };
+          return { ...k, objects: { ...k.objects, [copy.id]: { ...pose, position } } };
+        }),
+      };
+    }
+    case 'removeObject':
+      if (!hasObject(project, change.objectId)) return project;
+      return {
+        ...project,
+        objects: project.objects.filter((o) => o.id !== change.objectId),
+        keyframes: project.keyframes.map((k) => {
+          const { [change.objectId]: _removed, ...objects } = k.objects;
+          return { ...k, objects };
+        }),
+      };
+    case 'renameObject': {
+      const name = cleanName(change.name, LIMITS.characterNameLength);
+      return name === null ? project : updateObject(project, change.objectId, (o) => (o.name === name ? o : { ...o, name }));
+    }
+    case 'moveObject': {
+      const index = project.objects.findIndex((o) => o.id === change.objectId);
+      const object = project.objects[index];
+      if (!object) return project;
+      const other = project.objects[index + change.direction];
+      if (other?.plane === object.plane) {
+        return { ...project, objects: project.objects.with(index, other).with(index + change.direction, object) };
+      }
+      // Au bord de son plan : il passe de l'autre côté des personnages, sans changer de rang.
+      const plane = change.direction === 1 ? 'front' : 'back';
+      return updateObject(project, object.id, (o) => (o.plane === plane ? o : { ...o, plane }));
+    }
+    case 'setObjectVisibility':
+      return updateObject(project, change.objectId, (o) => (o.visible === change.visible ? o : { ...o, visible: change.visible }));
+    case 'setObjectLock':
+      return updateObject(project, change.objectId, (o) => (o.locked === change.locked ? o : { ...o, locked: change.locked }));
+
     case 'addShape': {
       if (project.environment.shapes.some((s) => s.id === change.shape.id)) return project;
       const shape = normalizeShape(change.shape);
@@ -337,7 +444,7 @@ function withBackground(project: Project, background: Background | null): Projec
 
 /**
  * Ramène toutes les valeurs dans leurs bornes et garantit au moins un personnage, au moins
- * une image clé, et une pose de chaque personnage (et d'eux seuls) dans chaque image clé.
+ * une image clé, et une pose de chaque personnage et de chaque objet (et d'eux seuls) dans chacune.
  */
 export function normalizeProject(project: Project): Project {
   const characters = (project.characters.length > 0 ? project.characters : [createCharacter(createId(), '')]).map(
@@ -350,16 +457,25 @@ export function normalizeProject(project: Project): Project {
       },
     }),
   );
-  const keyframes = project.keyframes.length > 0 ? project.keyframes : [{ id: createId(), poses: {} }];
+  const objects = sortByPlane(
+    (project.objects ?? []).flatMap((o) => {
+      const source = normalizeObjectSource(o.source);
+      return source ? [{ ...o, source }] : [];
+    }),
+  );
+  const keyframes = project.keyframes.length > 0 ? project.keyframes : [{ id: createId(), poses: {}, objects: {} }];
   return {
     ...project,
     fps: toLimit(project.fps, LIMITS.fps, LIMITS.fps.min),
     format: project.format ? normalizeFormat(project.format) : DEFAULT_FORMAT,
     characters,
+    objects,
     keyframes: keyframes.map((k) => {
       const poses: Record<string, FramePose> = {};
       for (const { id } of characters) poses[id] = k.poses[id] ?? { pose: {}, rootPosition: { x: 0, y: 0 } };
-      return { ...k, poses };
+      const objectPoses: Record<string, ObjectPose> = {};
+      for (const { id } of objects) objectPoses[id] = normalizeObjectPose(k.objects?.[id] ?? newObjectPose());
+      return { ...k, poses, objects: objectPoses };
     }),
     environment: {
       ...project.environment,
@@ -406,6 +522,18 @@ export function withRecentColor(project: Project, color: string): Project {
 
 function hasCharacter(project: Project, id: string): boolean {
   return project.characters.some((c) => c.id === id);
+}
+
+function hasObject(project: Project, id: string): boolean {
+  return project.objects.some((o) => o.id === id);
+}
+
+function updateObject(project: Project, id: string, update: (object: SceneObject) => SceneObject): Project {
+  const index = project.objects.findIndex((o) => o.id === id);
+  const current = project.objects[index];
+  if (!current) return project;
+  const next = update(current);
+  return next === current ? project : { ...project, objects: project.objects.with(index, next) };
 }
 
 function updateCharacter(project: Project, id: string, update: (character: Character) => Character): Project {

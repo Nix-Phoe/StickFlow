@@ -3,6 +3,7 @@
 import { aspectRatio, type VideoFormat } from '../core/formats';
 import type { Project } from '../core/types';
 import { characterBounds } from './character';
+import { objectBounds } from './scene-object';
 import { shapeOutline } from './shape';
 
 /** Hauteur du cadre dans le monde, quel que soit le format : seule sa largeur suit le rapport. */
@@ -15,8 +16,8 @@ export function frameWorldSize(format: VideoFormat): { width: number; height: nu
   return { width: FRAME_WORLD_HEIGHT * aspectRatio(format), height: FRAME_WORLD_HEIGHT };
 }
 
-/** Personnages visibles (dans au moins une image clé) et formes qui dépassent du cadre du format. */
-export function outOfFrame(project: Project, format: VideoFormat): { characters: string[]; shapes: string[] } {
+/** Personnages et objets visibles (dans au moins une image clé) et formes qui dépassent du cadre du format. */
+export function outOfFrame(project: Project, format: VideoFormat): { characters: string[]; objects: string[]; shapes: string[] } {
   const { width, height } = frameWorldSize(format);
   const inside = (x: number, y: number): boolean => Math.abs(x) <= width / 2 && Math.abs(y) <= height / 2;
   const characters = project.characters
@@ -30,8 +31,19 @@ export function outOfFrame(project: Project, format: VideoFormat): { characters:
       }),
     )
     .map((character) => character.id);
+  const objects = project.objects
+    .filter((object) => object.visible)
+    .filter((object) =>
+      project.keyframes.some((keyframe) => {
+        const pose = keyframe.objects[object.id];
+        if (!pose) return false;
+        const b = objectBounds(object, pose);
+        return !inside(b.minX, b.minY) || !inside(b.maxX, b.maxY);
+      }),
+    )
+    .map((object) => object.id);
   const shapes = project.environment.shapes
     .filter((shape) => shapeOutline(shape).some((corner) => !inside(corner.x, corner.y)))
     .map((shape) => shape.id);
-  return { characters, shapes };
+  return { characters, objects, shapes };
 }

@@ -5,9 +5,10 @@
 // Le calque de dessin (matriciel) est transformé à part, dans le navigateur. Pur.
 
 import type { VideoFormat } from '../core/formats';
-import { clamp, LIMITS, type Character, type FramePose, type Project, type Shape, type Vec2 } from '../core/types';
+import { clamp, LIMITS, type Character, type FramePose, type ObjectPose, type Project, type Shape, type Vec2 } from '../core/types';
 import { characterBounds, type Bounds } from './character';
 import { FRAME_WORLD_HEIGHT } from './format-fit';
+import { objectBounds } from './scene-object';
 import { shapeOutline } from './shape';
 
 /** Point d'ancrage : de quel côté la scène s'agrandit ou rétrécit (0 = gauche / haut, 1 = droite / bas). */
@@ -61,8 +62,25 @@ export function transformPose(transform: StageTransform, pose: FramePose): Frame
   return { ...pose, rootPosition: transformPoint(transform, pose.rootPosition) };
 }
 
+/** Pose d'un objet après la transformation : sa place et sa taille changent, pas son angle. */
+export function transformObjectPose(transform: StageTransform, pose: ObjectPose): ObjectPose {
+  const { min, max } = LIMITS.objectScale;
+  return { ...pose, position: transformPoint(transform, pose.position), scale: clamp(pose.scale * transform.scale, min, max) };
+}
+
+/** Transforme toutes les poses d'une frame (personnages et objets). */
+export function transformFramePoses<
+  F extends { poses: Readonly<Record<string, FramePose>>; objects: Readonly<Record<string, ObjectPose>> },
+>(transform: StageTransform, frame: F): F {
+  return {
+    ...frame,
+    poses: Object.fromEntries(Object.entries(frame.poses).map(([id, pose]) => [id, transformPose(transform, pose)])),
+    objects: Object.fromEntries(Object.entries(frame.objects).map(([id, pose]) => [id, transformObjectPose(transform, pose)])),
+  };
+}
+
 /**
- * Applique la transformation aux personnages (position dans toutes les images clés, taille) et aux
+ * Applique la transformation aux personnages et aux objets (dans toutes les images clés) et aux
  * formes (position, taille, épaisseur). Même Projet sans transformation.
  */
 export function applyStageTransform(project: Project, transform: StageTransform): Project {
@@ -71,10 +89,7 @@ export function applyStageTransform(project: Project, transform: StageTransform)
   const characters = project.characters.map(
     (c): Character => ({ ...c, appearance: { ...c.appearance, scale: scaleOf(c.appearance.scale * scale) } }),
   );
-  const keyframes = project.keyframes.map((keyframe) => ({
-    ...keyframe,
-    poses: Object.fromEntries(Object.entries(keyframe.poses).map(([id, pose]) => [id, transformPose(transform, pose)])),
-  }));
+  const keyframes = project.keyframes.map((keyframe) => transformFramePoses(transform, keyframe));
   const shapes = project.environment.shapes.map(
     (shape): Shape => ({
       ...shape,
@@ -87,7 +102,7 @@ export function applyStageTransform(project: Project, transform: StageTransform)
   return { ...project, characters, keyframes, environment: { ...project.environment, shapes } };
 }
 
-/** Rectangle du contenu (personnages visibles dans toutes les images clés, formes) ; `null` si vide. */
+/** Rectangle du contenu (personnages et objets visibles dans toutes les images clés, formes) ; `null` si vide. */
 export function contentBounds(project: Project): Bounds | null {
   const boxes: Bounds[] = [];
   for (const character of project.characters) {
@@ -95,6 +110,13 @@ export function contentBounds(project: Project): Bounds | null {
     for (const keyframe of project.keyframes) {
       const pose = keyframe.poses[character.id];
       if (pose) boxes.push(characterBounds(character, pose, STROKE_WIDTH));
+    }
+  }
+  for (const object of project.objects) {
+    if (!object.visible) continue;
+    for (const keyframe of project.keyframes) {
+      const pose = keyframe.objects[object.id];
+      if (pose) boxes.push(objectBounds(object, pose));
     }
   }
   for (const shape of project.environment.shapes) {

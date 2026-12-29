@@ -6,7 +6,7 @@ import { testProject } from '../test/fixtures';
 import { presetFormat } from '../core/formats';
 import { exportFileName, exportSize, pickVideoFormat, planDuration, planExport } from './export-plan';
 
-const frame = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {} });
+const frame = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {}, objects: {} });
 const sequence = [frame('a'), frame('b'), frame('c')];
 
 const project = (loop: Partial<LoopSettings> = {}, fps = 10): Project => testProject({

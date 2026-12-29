@@ -5,7 +5,7 @@ import { CUSTOM_FORMAT_LIMITS, normalizeFormat, ratioLabel, sameFormat, type Vid
 import type { Project } from '../../../core/types';
 import { outOfFrame } from '../../../model/format-fit';
 import type { SequenceFrame } from '../../../model/sequence';
-import { applyStageTransform, STAGE_ANCHORS, stageTransform, transformPose, type StageAnchor } from '../../../model/stage-resize';
+import { applyStageTransform, STAGE_ANCHORS, stageTransform, transformFramePoses, type StageAnchor } from '../../../model/stage-resize';
 import type { DrawingImage } from '../../../render/canvas2d';
 import { paintProjectFrame } from '../../../render/thumbnail';
 import type { Component, ComponentContext } from '../../component';
@@ -231,7 +231,7 @@ export function createStageSizePage({ bus, store }: ComponentContext, options: S
     if (!active) return;
     const transform = stageTransform(project.format, target, anchor, fitContent);
     const moved = { ...applyStageTransform(project, transform), format: target };
-    const frame: SequenceFrame = { ...active, poses: Object.fromEntries(Object.entries(active.poses).map(([id, pose]) => [id, transformPose(transform, pose)])) };
+    const frame: SequenceFrame = transformFramePoses(transform, active);
     const drawing = options.drawing();
     const movedDrawing = drawing && {
       image: drawing.image,

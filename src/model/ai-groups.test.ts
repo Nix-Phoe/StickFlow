@@ -18,7 +18,7 @@ import {
   withGroupState,
 } from './ai-groups';
 
-const key = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {} });
+const key = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {}, objects: {} });
 const gen = (from: string, to: string, step: number): SequenceFrame => ({
   kind: 'generated',
   id: `${from}→${to}#${step}`,
@@ -26,6 +26,7 @@ const gen = (from: string, to: string, step: number): SequenceFrame => ({
   to,
   step,
   poses: {},
+  objects: {},
 });
 
 /** clé a → IA ×3 → clé b → IA ×2 → clé c → transition ×1 vers a. */

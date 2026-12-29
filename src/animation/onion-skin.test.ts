@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SequenceFrame } from '../model/sequence';
 import { onionSkinFrame } from './onion-skin';
 
-const frame = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {} });
+const frame = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {}, objects: {} });
 const frames = [frame('a'), frame('b'), frame('c')];
 
 describe('onionSkinFrame', () => {

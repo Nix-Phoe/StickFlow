@@ -23,7 +23,10 @@ describe('createAssetKeeper', () => {
     let added = 0;
     const store = createAssetStore(createMemoryStore(), { newId: () => 'a1' });
     await store.add({ blob: new Blob(['x']), width: 10, height: 10, mimeType: 'image/png', source: 'device', thumbnail: null });
-    const keeper = createAssetKeeper({ get: store.get, add: (...args) => (added++, store.add(...args)) });
+    const keeper = createAssetKeeper({ get: store.get, add: (...args) => {
+        added += 1;
+        return store.add(...args);
+      } });
     await keeper.remember(project);
     await keeper.restore(project);
     expect(added).toBe(0);

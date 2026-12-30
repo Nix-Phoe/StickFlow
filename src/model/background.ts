@@ -11,7 +11,6 @@ import {
   type ImageBackground,
   type ImageCredit,
   type ImageFit,
-  type Project,
 } from '../core/types';
 import { normalizeHex } from './color';
 
@@ -103,11 +102,6 @@ export function mergeBackground(current: Background | null, patch: BackgroundPat
   return merged;
 }
 
-/** Images du magasin d'assets utilisées par le projet. */
-export function backgroundAssetIds(project: Project): string[] {
-  const { background } = project.environment;
-  return background?.type === 'image' ? [background.assetId] : [];
-}
 
 function hex(value: unknown): string | null {
   return typeof value === 'string' ? normalizeHex(value) : null;

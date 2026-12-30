@@ -78,7 +78,7 @@ export function connectShapeManipulation({ bus, store }: ShapeManipulationOption
     const selected = shapes().find((s) => s.id === session.selectedShapeId);
     if (selected) {
       const helper = helperScale(stageView(store.state), pointer, format());
-      const handle = pickShapeHandle(selected, point, toUnits(pointer, HANDLE_RADIUS_PX[precision(pointer)]), helper);
+      const handle = pickShapeHandle(selected, point, toUnits(pointer, HANDLE_RADIUS_PX[precision(pointer)]), helper)?.handle;
       if (handle === 'rotate') return begin({ kind: 'rotate', original: selected });
       if (handle) return begin({ kind: 'resize', original: selected, handle });
       if (pickShape([selected], point, margin)) return begin({ kind: 'move', original: selected, start: point });

@@ -3,7 +3,7 @@
 // résumés (nom, format, IPS, dates, vignette) pour que l'accueil s'affiche sans charger les projets.
 import { createId } from '../core/id';
 import { LIMITS, type Project, type ProjectSummary } from '../core/types';
-import { backgroundAssetIds } from '../model/background';
+import { projectAssetIds } from '../model/project-assets';
 import { deriveSequence } from '../model/sequence';
 import { fromProjectFile, toProjectFile, type ProjectFile } from './project-file';
 import { createMemoryStore } from './memory-store';
@@ -180,7 +180,7 @@ function summarize(
     createdAt,
     updatedAt,
     thumbnail,
-    assetIds: backgroundAssetIds(project),
+    assetIds: projectAssetIds(project),
   };
 }
 

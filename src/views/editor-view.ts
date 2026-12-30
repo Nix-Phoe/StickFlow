@@ -14,6 +14,7 @@ import { createDrawingSurface } from '../drawing/surface';
 import { createAssetImages } from '../environment/asset-images';
 import { connectAssetImporter } from '../environment/asset-importer';
 import { createBackgroundSurface } from '../environment/background-surface';
+import { createObjectImages } from '../environment/object-images';
 import { processImageOffThread } from '../environment/image-import';
 import { createStockClient } from '../environment/stock-client';
 import { connectStockSearch } from '../environment/stock-search';
@@ -24,9 +25,10 @@ import { connectViewNavigation } from '../interaction/view-navigation';
 import { transformDrawing } from '../drawing/transform-drawing';
 import { connectStageResizer } from '../environment/stage-resizer';
 import { connectStageView } from '../render';
-import type { DrawingImage } from '../render/canvas2d';
+import type { DrawingImage, SceneImages } from '../render/canvas2d';
 import { projectThumbnail } from '../render/thumbnail';
 import { connectProjectStorage, type ProjectLibrary, type ProjectStorage } from '../storage';
+import { createAssetKeeper } from '../storage/asset-keeper';
 import type { AssetStore } from '../storage/asset-store';
 import type { VideoLibrary } from '../storage/video-store';
 import type { Component, ComponentContext } from '../ui/component';
@@ -85,12 +87,26 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     const drawing = createDrawingSurface();
     const images = createAssetImages(assets);
     const background = createBackgroundSurface(images);
+    // Images des objets importés (v2.4), décodées d'avance pour tout le projet.
+    const objectImages = createObjectImages(assets);
+    const syncObjects = (): void => void objectImages.sync(editorStore.state.project.present);
+    syncObjects();
     const context: ComponentContext = { bus, store: editorStore };
 
     const drawingImage = (): DrawingImage => ({ image: drawing.canvas, bounds: drawing.bounds });
-    const thumbnail = (project: Project): string | null => projectThumbnail(project, drawingImage(), background.image());
+    const sceneImages = (): SceneImages => ({ drawing: drawingImage(), backdrop: background.image(), asset: objectImages.get });
+    const thumbnail = (project: Project): string | null => projectThumbnail(project, sceneImages());
     // La vignette de l'accueil est régénérée à chaque sauvegarde, à partir de la première frame.
-    storage = connectProjectStorage({ bus, store: editorStore, library, thumbnail });
+    // Une image du projet supprimée ailleurs (autre onglet) est remise avant d'enregistrer.
+    const keeper = createAssetKeeper(assets);
+    const rememberAssets = (project: Project): void =>
+      void keeper.remember(project).catch((error: unknown) => console.error('[assets] Images du projet illisibles :', error));
+    rememberAssets(initial.project.present);
+    cleanups.push(
+      editorStore.watch((s) => s.project.present.objects, () => rememberAssets(editorStore.state.project.present)),
+      editorStore.watch((s) => s.project.present.environment.background, () => rememberAssets(editorStore.state.project.present)),
+    );
+    storage = connectProjectStorage({ bus, store: editorStore, library, thumbnail, restoreAssets: keeper.restore });
     // Recherche d'images : l'adresse du proxy vient de l'environnement de build (.env.local).
     const stockClient = createStockClient({ baseUrl: import.meta.env.VITE_IMAGE_PROXY_URL || '/api', searchEnabled: import.meta.env.VITE_STOCK_SEARCH === 'on' });
     const importer = connectAssetImporter({ bus, store: editorStore, assets, process: processImageOffThread });
@@ -98,6 +114,8 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     cleanups.push(
       () => background.destroy(),
       () => images.destroy(),
+      objectImages.destroy,
+      editorStore.watch((s) => s.project.present.objects, syncObjects),
       importer.disconnect,
       stockSearch.disconnect,
       connectIntents(bus, editorStore),
@@ -116,6 +134,7 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
         download: downloadBlob,
         drawing,
         images,
+        createObjects: () => createObjectImages(assets),
         // Un GIF ou une vidéo rejoint aussi « Mes vidéos » sur l'accueil.
         onExported: (result, project) => {
           if (!isVideoType(result.extension)) return;
@@ -162,7 +181,7 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
       [createCanvasArea(context), regions.stage],
       // Par-dessus la scène, en bas à droite (v2.3).
       [createZoomControl(context), regions.stage],
-      [createTimeline(context, { image: drawingImage, onChange: drawing.onChange }, background), regions.timeline],
+      [createTimeline(context, { images: sceneImages, onDrawing: drawing.onChange, onImages: [background.onChange, objectImages.onChange] }), regions.timeline],
       [createProjectsDialog(context), root],
       [createEditorPanel(context), root],
     ];
@@ -172,11 +191,12 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     }
     // Les onglets du panneau flottant se montent dans les emplacements qu'il a créés.
     const tabs: Array<[Component, string]> = [
-      [createCharactersTab(context), ids.charactersTab],
+      [createCharactersTab(context, { asset: objectImages.get, onImages: objectImages.onChange }), ids.charactersTab],
       [
         createEnvironmentTab(context, {
           preview: background,
           drawing: drawingImage,
+          asset: objectImages.get,
           stockConfigured: stockClient.configured,
           stockSearch: stockClient.searchEnabled,
         }),
@@ -198,7 +218,7 @@ export function createEditorView({ projectId, library, videos, assets, navigate 
     const stage = root.querySelector(`#${ids.stage}`);
     if (stage instanceof HTMLCanvasElement) {
       try {
-        cleanups.push(connectStageView({ bus, store: editorStore, canvas: stage, drawing, background }));
+        cleanups.push(connectStageView({ bus, store: editorStore, canvas: stage, drawing, background, objects: objectImages }));
       } catch (error) {
         console.error('[render] Rendu indisponible :', error);
       }

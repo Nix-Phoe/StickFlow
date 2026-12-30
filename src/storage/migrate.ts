@@ -1,4 +1,4 @@
-// Migration des fichiers de Projet vers la version actuelle (5), avant validation.
+// Migration des fichiers de Projet vers la version actuelle (6), avant validation.
 // Ne valide rien : des données abîmées sont laissées telles quelles pour que la lecture les refuse.
 
 import { DEFAULT_FORMAT } from '../core/formats';
@@ -7,12 +7,23 @@ import { DEFAULT_PROJECT_UI } from '../model/ai-groups';
 /** Personnage créé à partir du squelette unique d'un projet de version 1. */
 export const MIGRATED_CHARACTER = { id: 'character-1', name: 'Personnage 1' } as const;
 
-/** Convertit le contenu `project` d'un fichier de `version` donnée au format de la version 5. */
+/** Convertit le contenu `project` d'un fichier de `version` donnée au format de la version 6. */
 export function migrateProject(version: number, project: unknown): unknown {
-  if (version >= 5 || !isRecord(project)) return project;
-  if (version === 4) return fromVersion4(project);
-  if (version === 3) return fromVersion4(fromVersion3(project));
-  return fromVersion4(fromVersion3(fromVersion2(version < 2 ? fromVersion1(project) : project)));
+  if (version >= 6 || !isRecord(project)) return project;
+  let migrated = project;
+  if (version < 2) migrated = fromVersion1(migrated);
+  if (version < 3) migrated = fromVersion2(migrated);
+  if (version < 4) migrated = fromVersion3(migrated);
+  if (version < 5) migrated = fromVersion4(migrated);
+  return fromVersion5(migrated);
+}
+
+/** Version 5 : pas d'objets animables. */
+function fromVersion5(project: Record<string, unknown>): Record<string, unknown> {
+  const { keyframes } = project;
+  const migrated = { ...project, objects: [] };
+  if (!Array.isArray(keyframes)) return migrated;
+  return { ...migrated, keyframes: keyframes.map((keyframe: unknown) => (isRecord(keyframe) ? { ...keyframe, objects: {} } : keyframe)) };
 }
 
 /** Version 4 : pas d'état d'affichage ; les groupes d'images IA sont repliés (valeur par défaut). */

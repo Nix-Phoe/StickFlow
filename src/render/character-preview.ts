@@ -66,6 +66,7 @@ export function paintCharacterPreview(
       fps: 1,
       format: DEFAULT_FORMAT,
       characters: [character],
+      objects: [],
       keyframes: [],
       environment: { background: null, shapes: [], drawing: { tiles: {} } },
       recentColors: [],
@@ -75,10 +76,10 @@ export function paintCharacterPreview(
         loop: { enabled: false, repeatCount: 1, infinite: false, transitionFrames: 1 },
       },
     },
-    frame: { kind: 'keyframe', id: PREVIEW_FRAME_ID, poses: { [character.id]: pose } },
+    frame: { kind: 'keyframe', id: PREVIEW_FRAME_ID, poses: { [character.id]: pose }, objects: {} },
     onion: null,
     mode: selectedParts.length > 0 ? 'characters' : null,
-    selection: { selectedCharacterId: character.id, selectedNodeId: null, selectedParts, selectedShapeId: null },
+    selection: { selectedCharacterId: character.id, selectedNodeId: null, selectedParts, selectedShapeId: null, selectedObjectId: null },
     palette,
   });
   for (const layer of layers) {

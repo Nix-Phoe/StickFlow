@@ -4,11 +4,13 @@
 
 import {
   BUILTIN_BACKGROUND_IDS,
+  BUILTIN_OBJECT_IDS,
   IMAGE_FITS,
   SHAPE_KINDS,
   SMOOTHING_CURVES,
   type Background,
   type BuiltinBackgroundId,
+  type BuiltinObjectId,
   type Character,
   type ColorBand,
   type Environment,
@@ -17,7 +19,10 @@ import {
   type ImageFit,
   type Keyframe,
   type LoopSettings,
+  type ObjectPose,
+  type ObjectSource,
   type Project,
+  type SceneObject,
   type Shape,
   type ShapeKind,
   type SkeletonNode,
@@ -32,7 +37,7 @@ import { SkeletonError, sortSkeleton } from '../model/skeleton';
 import { migrateProject } from './migrate';
 
 export const PROJECT_FILE_FORMAT = 'stickflow-project';
-export const PROJECT_FILE_VERSION = 5;
+export const PROJECT_FILE_VERSION = 6;
 
 export interface ProjectFile {
   format: typeof PROJECT_FILE_FORMAT;
@@ -45,13 +50,13 @@ export class ProjectFileError extends Error {
 }
 
 export function toProjectFile(project: Project): ProjectFile {
-  const { name, fps, format, characters, keyframes, environment, recentColors, ai } = project;
+  const { name, fps, format, characters, objects, keyframes, environment, recentColors, ai } = project;
   // L'état d'un groupe dont l'image clé a disparu (annulée, supprimée) n'est pas enregistré.
   const ui = pruneProjectUi(project.ui, keyframes.map((k) => k.id));
   return {
     format: PROJECT_FILE_FORMAT,
     version: PROJECT_FILE_VERSION,
-    project: { name, fps, format, characters, keyframes, environment, recentColors, ai, ui },
+    project: { name, fps, format, characters, objects, keyframes, environment, recentColors, ai, ui },
   };
 }
 
@@ -71,6 +76,7 @@ export function fromProjectFile(data: unknown): Project {
     fps: number(project.fps, 'IPS'),
     format: readFormat(project.format),
     characters: array(project.characters, 'personnages').map(readCharacter),
+    objects: array(project.objects, 'objets').map(readObject),
     keyframes: array(project.keyframes, 'images clés').map(readKeyframe),
     environment: readEnvironment(project.environment),
     recentColors: array(project.recentColors, 'couleurs récentes').map((c) => color(c, 'couleur récente')),
@@ -146,7 +152,51 @@ function readKeyframe(value: unknown): Keyframe {
   const keyframe = record(value, 'image clé');
   const poses: Record<string, FramePose> = {};
   for (const [id, pose] of Object.entries(record(keyframe.poses, 'poses'))) poses[id] = readPose(pose);
-  return { id: string(keyframe.id, "id d'image clé"), poses };
+  const objects: Record<string, ObjectPose> = {};
+  for (const [id, pose] of Object.entries(record(keyframe.objects, "poses d'objets"))) objects[id] = readObjectPose(pose);
+  const { at } = keyframe;
+  // Une place invalide est ignorée : la frame retouchée devient une image clé ordinaire.
+  const place = typeof at === 'number' && at > 0 && at < 1 ? { at } : {};
+  return { id: string(keyframe.id, "id d'image clé"), poses, objects, ...place };
+}
+
+function readObjectPose(value: unknown): ObjectPose {
+  const pose = record(value, "pose d'objet");
+  return {
+    position: readVec2(pose.position),
+    rotation: number(pose.rotation, "angle d'objet"),
+    scale: number(pose.scale, "taille d'objet"),
+    flipped: boolean(pose.flipped, 'objet retourné'),
+  };
+}
+
+/** Objet animable (v2.4) : structure vérifiée ici, bornes appliquées par le module Projet. */
+function readObject(value: unknown): SceneObject {
+  const object = record(value, 'objet');
+  const { plane } = object;
+  if (plane !== 'back' && plane !== 'front') throw new ProjectFileError(`Plan d'objet inconnu : ${String(plane)}`);
+  return {
+    id: string(object.id, "id d'objet"),
+    name: string(object.name, "nom d'objet"),
+    visible: boolean(object.visible, 'objet visible'),
+    locked: boolean(object.locked, 'objet verrouillé'),
+    plane,
+    source: readObjectSource(object.source),
+  };
+}
+
+function readObjectSource(value: unknown): ObjectSource {
+  const source = record(value, "source d'objet");
+  if (source.type === 'builtin') {
+    const id = string(source.id, 'objet intégré');
+    if (!(BUILTIN_OBJECT_IDS as readonly string[]).includes(id)) throw new ProjectFileError(`Objet inconnu : ${id}`);
+    return { type: 'builtin', id: id as BuiltinObjectId };
+  }
+  if (source.type !== 'image') throw new ProjectFileError(`Source d'objet inconnue : ${String(source.type)}`);
+  const width = number(source.width, "largeur d'image");
+  const height = number(source.height, "hauteur d'image");
+  if (width <= 0 || height <= 0) throw new ProjectFileError("Taille d'image invalide");
+  return { type: 'image', assetId: string(source.assetId, "image d'objet"), width, height };
 }
 
 function readPose(value: unknown): FramePose {

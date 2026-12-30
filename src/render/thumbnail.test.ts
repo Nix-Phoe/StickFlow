@@ -5,7 +5,7 @@ import type { SequenceFrame } from '../model/sequence';
 import { ORIGIN, testCharacter, testFrame, testProject, testShape } from '../test/fixtures';
 import type { Rgba } from './color';
 import { DEFAULT_STICKMAN_STYLE } from './scene';
-import { buildSceneLayers } from './scene-layers';
+import { buildSceneLayers, NO_SELECTION } from './scene-layers';
 import { THUMBNAIL_STYLE, thumbnailLayers, thumbnailSize } from './thumbnail';
 import { presetFormat } from '../core/formats';
 
@@ -26,15 +26,15 @@ const project: Project = testProject({
   keyframes: [testFrame('f1', { upperArmL: 0.4 }, ORIGIN, { hidden: { pose: {}, rootPosition: ORIGIN } })],
   environment: { background: null, shapes: [testShape('s1', { fill: '#00ff00' })], drawing: { tiles: {} } },
 });
-const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {} };
-const generated: SequenceFrame = { kind: 'generated', id: 'g1', poses: frame.poses, from: 'f1', to: 'f2', step: 1 };
+const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {}, objects: {} };
+const generated: SequenceFrame = { kind: 'generated', id: 'g1', poses: frame.poses, objects: {}, from: 'f1', to: 'f2', step: 1, at: 0.5 };
 
 const characterCapsules = (layers: ReturnType<typeof thumbnailLayers>) =>
   layers.flatMap((l) => (l.kind === 'capsules' && l.role === 'characters' ? l.capsules : []));
 
 describe('thumbnailLayers', () => {
   it('shows each frame like the final rendering of the scene: same colours, zones and positions', () => {
-    const scene = characterCapsules(buildSceneLayers({ project, frame, onion: null, mode: null, selection: { selectedCharacterId: null, selectedNodeId: null, selectedParts: [], selectedShapeId: null }, palette: { stickman: AUTO, accent: AUTO } }));
+    const scene = characterCapsules(buildSceneLayers({ project, frame, onion: null, mode: null, selection: NO_SELECTION, palette: { stickman: AUTO, accent: AUTO } }));
     const thumbnail = characterCapsules(thumbnailLayers(project, frame, AUTO));
     expect(thumbnail.map((c) => c.color)).toEqual(scene.map((c) => c.color));
     expect(thumbnail.map((c) => c.a)).toEqual(scene.map((c) => c.a));

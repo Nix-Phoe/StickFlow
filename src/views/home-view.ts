@@ -10,6 +10,8 @@ import type { HomeSection, Route } from '../core/router';
 import { Store } from '../core/store';
 import { createDrawingSurface, type DrawingSurface } from '../drawing/surface';
 import { createAssetImages } from '../environment/asset-images';
+import { createObjectImages } from '../environment/object-images';
+import { projectAssetIds } from '../model/project-assets';
 import { projectThumbnail } from '../render/thumbnail';
 import type { ProjectLibrary } from '../storage';
 import type { PreferencesStore } from '../storage/preferences';
@@ -75,7 +77,8 @@ export function createHomeView({ section, library, preferences, videos, assets, 
   const bus = createEventBus();
   const store = new Store<HomeState>(createHomeState(section, normalizePreferences(preferences.load())));
   const images = createAssetImages(assets);
-  const preview = createProjectPreviewer(library, images);
+  const createObjects = (): ReturnType<typeof createObjectImages> => createObjectImages(assets);
+  const preview = createProjectPreviewer(library, images, createObjects);
   const templates = createTemplateCatalog();
   const context: HomeContext = { bus, store, preview, templates, videoFile: (videoId) => videos.file(videoId) };
   const cleanups: Array<() => void> = [];
@@ -94,10 +97,12 @@ export function createHomeView({ section, library, preferences, videos, assets, 
     navigate,
     templates,
     names: { project: strings.defaultProjectName, character: strings.characters.defaultName(1) },
-    thumbnail: (project) => projectThumbnail(project, null),
+    // Un projet importé avec des images ou un dessin : sa carte génère la vignette, une fois tout décodé.
+    thumbnail: (project) =>
+      projectAssetIds(project).length > 0 || Object.keys(project.environment.drawing.tiles).length > 0 ? null : projectThumbnail(project),
     // Les encodeurs (GIF, ZIP, vidéo) ne sont chargés qu'au premier export.
     exportProject: async (project, format, onProgress) =>
-      (await import('../export/exporter')).exportProject(project, format, { drawing: exportDrawing(), images, onProgress }),
+      (await import('../export/exporter')).exportProject(project, format, { drawing: exportDrawing(), images, createObjects, onProgress }),
     download: ({ blob, filename }) => downloadBlob(blob, filename),
     videos,
     assets,
@@ -117,6 +122,7 @@ export function createHomeView({ section, library, preferences, videos, assets, 
     intents.disconnect,
     preview.destroy,
     images.destroy,
+
     // Journal des événements, en développement seulement (retiré du build de production).
     import.meta.env.DEV
       ? bus.onAny((type, payload) => {
@@ -196,7 +202,7 @@ function createTemplateCatalog(): TemplateCatalog {
     thumbnail(templateId) {
       if (!thumbnails.has(templateId)) {
         const template = loadTemplate(templateId);
-        thumbnails.set(templateId, template ? projectThumbnail(template, null) : null);
+        thumbnails.set(templateId, template ? projectThumbnail(template) : null);
       }
       return thumbnails.get(templateId) ?? null;
     },

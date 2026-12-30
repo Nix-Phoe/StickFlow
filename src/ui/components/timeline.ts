@@ -11,7 +11,7 @@ import {
   type AiGroup,
 } from '../../model/ai-groups';
 import type { SequenceFrame } from '../../model/sequence';
-import type { DrawingImage } from '../../render/canvas2d';
+import type { SceneImages } from '../../render/canvas2d';
 import { paintThumbnail } from '../../render/thumbnail';
 import type { Component, ComponentContext } from '../component';
 import { createIconButton } from '../controls/icon-button';
@@ -26,17 +26,15 @@ const AUTO_COLOR_TOKEN = '--color-stickman';
 /** Attente après le dernier changement du calque de dessin avant de repeindre les vignettes. */
 const DRAWING_REPAINT_DELAY_MS = 150;
 
-/** Calque de dessin du décor, montré dans les vignettes comme sur la scène. */
-export interface TimelineDrawing {
-  image(): DrawingImage;
-  /** Appelé après chaque changement visible du calque ; renvoie la fonction de désabonnement. */
-  onChange(listener: () => void): () => void;
-}
+type Watch = (listener: () => void) => () => void;
 
-/** Arrière-plan composé (v2.1), montré dans le cadre de chaque vignette. */
-export interface TimelineBackground {
-  image(): DrawingImage | null;
-  onChange(listener: () => void): () => void;
+/** Images montrées dans les vignettes comme sur la scène : calque de dessin, arrière-plan, objets importés. */
+export interface TimelineScene {
+  images(): SceneImages;
+  /** Appelé après chaque changement visible du calque de dessin ; renvoie la fonction de désabonnement. */
+  onDrawing: Watch;
+  /** Arrière-plan recomposé, image d'objet décodée : prêts à part, on repeint alors. */
+  onImages: readonly Watch[];
 }
 
 interface Thumb {
@@ -72,8 +70,7 @@ interface GroupView {
  */
 export function createTimeline(
   { bus, store }: ComponentContext,
-  drawing: TimelineDrawing | null = null,
-  background: TimelineBackground | null = null,
+  scene: TimelineScene | null = null,
 ): Component {
   const cleanups: Array<() => void> = [];
   /** Vignettes conservées d'un rendu à l'autre, par id de frame : seules celles qui changent sont repeintes. */
@@ -315,7 +312,7 @@ export function createTimeline(
   function paint(thumb: Thumb): void {
     thumb.stale = false;
     const color = getComputedStyle(root).getPropertyValue(AUTO_COLOR_TOKEN).trim();
-    paintThumbnail(thumb.canvas, store.state.project.present, thumb.frame, color, drawing?.image() ?? null, background?.image() ?? null);
+    paintThumbnail(thumb.canvas, store.state.project.present, thumb.frame, color, scene?.images());
   }
 
   /** Peint les vignettes à repeindre qui sont visibles ; celles d'un groupe replié attendent son dépliage. */
@@ -369,13 +366,12 @@ export function createTimeline(
   colorScheme.addEventListener('change', repaintAll);
   // Le calque change à chaque tampon pendant un trait : on attend la fin pour repeindre.
   let drawingTimer = 0;
-  const stopDrawing = drawing?.onChange(() => {
+  const stopDrawing = scene?.onDrawing(() => {
     window.clearTimeout(drawingTimer);
     drawingTimer = window.setTimeout(repaintAll, DRAWING_REPAINT_DELAY_MS);
   });
   window.addEventListener('resize', repaintAll);
-  // L'arrière-plan est recomposé à part (image décodée, effets) : on repeint quand il est prêt.
-  const stopBackground = background?.onChange(repaintAll);
+  const stopImages = scene?.onImages.map((watch) => watch(repaintAll)) ?? [];
 
   cleanups.push(
     () => colorScheme.removeEventListener('change', repaintAll),
@@ -383,11 +379,12 @@ export function createTimeline(
     () => cancelAnimationFrame(repaintRequest),
     () => window.clearTimeout(drawingTimer),
     () => stopDrawing?.(),
-    () => stopBackground?.(),
+    ...stopImages,
     store.watch(sequenceOf, sync),
     store.watch((s) => s.project.present.ui, sync),
-    // Personnages ajoutés, masqués, recolorés, redimensionnés, décor modifié : toutes les vignettes changent.
+    // Personnages ou objets ajoutés, masqués, réordonnés, décor modifié : toutes les vignettes changent.
     store.watch((s) => s.project.present.characters, repaintAll),
+    store.watch((s) => s.project.present.objects, repaintAll),
     store.watch((s) => s.project.present.environment.shapes, repaintAll),
     store.watch((s) => s.session.activeFrameId, renderActive),
     store.watch((s) => s.session.clipboard, (clipboard) => (pasteButton.disabled = clipboard === null)),

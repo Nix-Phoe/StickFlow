@@ -125,7 +125,7 @@ export function pickShape(shapes: readonly Shape[], point: Vec2, tolerance: numb
 
 // ---------- Poignées ----------
 
-const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
+export const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
   ['nw', -1, 1],
   ['ne', 1, 1],
   ['se', 1, -1],
@@ -134,7 +134,7 @@ const CORNERS: ReadonlyArray<readonly [ShapeHandle, number, number]> = [
 
 /** Poignées de la forme sélectionnée : les deux bouts d'une ligne, ou 4 coins et la rotation. */
 /** `helper` : facteur des aides d'édition (vue zoomée, v2.3), pour que la poignée de rotation garde sa distance à l'écran. */
-export function shapeHandles(shape: Shape, helper = 1): Array<{ handle: ShapeHandle; position: Vec2 }> {
+export function shapeHandles(shape: ShapeGeometry & Pick<Shape, 'kind'>, helper = 1): Array<{ handle: ShapeHandle; position: Vec2 }> {
   const hw = shape.width / 2;
   const hh = shape.height / 2;
   if (shape.kind === 'line') {
@@ -149,15 +149,17 @@ export function shapeHandles(shape: Shape, helper = 1): Array<{ handle: ShapeHan
   ];
 }
 
-export function pickShapeHandle(shape: Shape, point: Vec2, tolerance: number, helper = 1): ShapeHandle | null {
-  let best: ShapeHandle | null = null;
-  let bestDistance = tolerance;
+/** Poignée la plus proche de `point`, à `tolerance` près, et sa distance. */
+export function pickShapeHandle(
+  shape: ShapeGeometry & Pick<Shape, 'kind'>,
+  point: Vec2,
+  tolerance: number,
+  helper = 1,
+): { handle: ShapeHandle; distance: number } | null {
+  let best: { handle: ShapeHandle; distance: number } | null = null;
   for (const { handle, position } of shapeHandles(shape, helper)) {
     const distance = Math.hypot(position.x - point.x, position.y - point.y);
-    if (distance <= bestDistance) {
-      best = handle;
-      bestDistance = distance;
-    }
+    if (distance <= (best?.distance ?? tolerance)) best = { handle, distance };
   }
   return best;
 }

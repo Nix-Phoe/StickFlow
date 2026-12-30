@@ -2,6 +2,19 @@
 
 Toutes les évolutions notables de StickFlow. Les numéros suivent le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## 2.4.0 — Objets animables
+
+- Onglet Personnages : section « Objets » et bouton « Ajouter un objet », qui ouvre une sous-page `Armes | Sport | Accessoires | Mes images`.
+- Quinze objets dessinés par l’app, disponibles hors ligne : épée, dague, hache, arc, bouclier ; ballon de soccer, ballon de basketball, raquette de tennis, bâton de hockey, batte de baseball ; gourde, sifflet, haltère, cône d’entraînement, chronomètre.
+- Mes images : import d’un PNG (choix de fichier, glisser-déposer, collage), 20 Mo au plus, transparence conservée ; avertissement si l’image n’a aucun pixel transparent ; images récentes.
+- Un objet se déplace, se tourne, se redimensionne et se retourne dans chaque image clé, à la souris, au doigt, au clavier ou par des valeurs chiffrées. La pelure d’oignon le montre dans l’image précédente ; Fluidité et Répétition l’animent. Le modifier sur une image générée la convertit en image clé.
+- Renommer, dupliquer, masquer, verrouiller, réordonner (devant ou derrière les personnages) et supprimer un objet ; toutes ces actions s’annulent.
+- Les objets apparaissent à l’identique dans la scène, les vignettes, l’aperçu des cartes et les exports GIF, PNG et vidéo.
+- Une image déposée ou collée sur la scène devient un objet en mode Personnages, et l’arrière-plan en mode Environnement (avant : toujours l’arrière-plan).
+- Une image n’est supprimée de l’appareil que si aucun projet ne l’utilise, ni comme arrière-plan ni comme objet.
+- Modifier une image générée par l’IA n’ajoute plus d’images autour d’elle : elle garde sa place, et le nombre d’images ne change pas. La supprimer rend sa place à l’IA.
+- Fichier de projet version 6 ; les projets et fichiers `.stickflow` des versions précédentes s’ouvrent toujours. Les `.stickflow` contiennent les images des objets.
+
 ## 2.3.1 — Correction du démarrage
 
 - L’app ne risque plus de rester sur un écran vide après un déploiement : le navigateur ne garde plus en mémoire un fichier « introuvable » de `/assets/`.

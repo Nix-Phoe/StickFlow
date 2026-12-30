@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { presetFormat } from '../core/formats';
-import { checkImageFile, importSize, MAX_IMPORT_BYTES, THUMBNAIL_SIDE } from './image-import';
+import { checkImageFile, hasTransparency, importSize, MAX_IMPORT_BYTES, MAX_OBJECT_SIDE, THUMBNAIL_SIDE } from './image-import';
 
 const bytes = (...values: number[]): Uint8Array => new Uint8Array(values);
 const text = (value: string): Uint8Array => new TextEncoder().encode(value);
@@ -34,6 +34,26 @@ describe('checkImageFile', () => {
   it('refuses what is not a supported image', () => {
     expect(checkImageFile({ type: 'application/pdf', size: 1000 }, text('%PDF-1.7'))).toBe('unsupported');
     expect(checkImageFile({ type: 'image/png', size: 0 }, bytes())).toBe('unreadable');
+  });
+});
+
+describe('image d’objet (v2.4)', () => {
+  it('only accepts a real PNG, whatever its name or type say', () => {
+    expect(checkImageFile({ type: 'image/png', size: 1000 }, PNG, 'object')).toBeNull();
+    expect(checkImageFile({ type: 'image/png', size: 1000 }, JPEG, 'object')).toBe('not-png');
+    expect(checkImageFile({ type: 'image/webp', size: 1000 }, WEBP, 'object')).toBe('not-png');
+    expect(checkImageFile({ type: 'image/svg+xml', size: 1000 }, text('<svg>'), 'object')).toBe('svg');
+    expect(checkImageFile({ type: 'image/png', size: MAX_IMPORT_BYTES + 1 }, PNG, 'object')).toBe('too-large');
+  });
+
+  it('is kept at 2048 px at most, and never rounds a side down to zero', () => {
+    expect(importSize({ width: 4096, height: 1024 }, presetFormat('youtube'), 'object')).toEqual({ width: MAX_OBJECT_SIDE, height: 512 });
+    expect(importSize({ width: 8000, height: 1 }, presetFormat('youtube'), 'object').height).toBe(1);
+  });
+
+  it('knows whether at least one pixel is transparent', () => {
+    expect(hasTransparency(new Uint8ClampedArray([0, 0, 0, 255, 9, 9, 9, 255]))).toBe(false);
+    expect(hasTransparency(new Uint8ClampedArray([0, 0, 0, 255, 9, 9, 9, 254]))).toBe(true);
   });
 });
 

@@ -6,13 +6,14 @@ import type { Project } from '../core/types';
 import { createDrawingSurface, type DrawingSurface } from '../drawing/surface';
 import type { AssetImages } from '../environment/asset-images';
 import { createBackgroundSurface } from '../environment/background-surface';
+import type { ObjectImages } from '../environment/object-images';
 import { deriveSequence } from '../model/sequence';
-import type { DrawingImage } from '../render/canvas2d';
+import type { DrawingImage, SceneImages } from '../render/canvas2d';
 import { paintProjectFrame, PROJECT_THUMBNAIL_SIZE, projectThumbnail } from '../render/thumbnail';
 import type { ProjectLibrary } from '../storage';
 import type { ProjectPreviewer } from '../ui/components/home/context';
 
-export function createProjectPreviewer(library: ProjectLibrary, images: AssetImages): ProjectPreviewer & { destroy(): void } {
+export function createProjectPreviewer(library: ProjectLibrary, images: AssetImages, createImages: () => ObjectImages): ProjectPreviewer & { destroy(): void } {
   let stopCurrent: (() => void) | null = null;
   /** Dernier projet chargé : survoler deux fois la même carte ne le relit pas. */
   let cached: { id: string; project: Promise<Project> } | null = null;
@@ -37,22 +38,32 @@ export function createProjectPreviewer(library: ProjectLibrary, images: AssetIma
     return surface.image();
   }
 
+  /** Tout ce que l'aperçu dessine en plus des formes ; `release` libère les images des objets. */
+  async function imagesOf(project: Project): Promise<{ scene: SceneImages; release: () => void }> {
+    const objects = createImages();
+    const [drawing, backdrop] = await Promise.all([drawingOf(project), backdropOf(project), objects.sync(project)]);
+    return { scene: { drawing: drawing?.image ?? null, backdrop, asset: objects.get }, release: objects.destroy };
+  }
+
   return {
     play(projectId, canvas) {
       stopCurrent?.();
       let stopped = false;
       let request = 0;
+      let release = (): void => undefined;
       const stop = (): void => {
         stopped = true;
         cancelAnimationFrame(request);
+        release();
         if (stopCurrent === stop) stopCurrent = null;
       };
       stopCurrent = stop;
 
       void (async () => {
         const project = await load(projectId);
-        const [drawing, backdrop] = await Promise.all([drawingOf(project), backdropOf(project)]);
-        if (stopped) return;
+        const images = await imagesOf(project);
+        if (stopped) return images.release();
+        release = images.release;
         const sequence = deriveSequence(project);
         const step = frameDuration(project.fps, 1);
         canvas.width = Math.round(canvas.clientWidth * (window.devicePixelRatio || 1));
@@ -61,7 +72,7 @@ export function createProjectPreviewer(library: ProjectLibrary, images: AssetIma
         const tick = (now: number): void => {
           if (stopped) return;
           const frame = sequence[Math.floor((now - start) / step) % sequence.length];
-          if (frame) paintProjectFrame(canvas, project, frame, drawing?.image ?? null, backdrop);
+          if (frame) paintProjectFrame(canvas, project, frame, images.scene);
           request = requestAnimationFrame(tick);
         };
         request = requestAnimationFrame(tick);
@@ -71,8 +82,9 @@ export function createProjectPreviewer(library: ProjectLibrary, images: AssetIma
 
     async thumbnail(projectId) {
       const project = await load(projectId);
-      const [drawing, backdrop] = await Promise.all([drawingOf(project), backdropOf(project)]);
-      const thumbnail = projectThumbnail(project, drawing?.image ?? null, backdrop);
+      const { scene, release } = await imagesOf(project);
+      const thumbnail = projectThumbnail(project, scene);
+      release();
       if (thumbnail) await library.setThumbnail(projectId, thumbnail);
       return thumbnail;
     },

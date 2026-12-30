@@ -5,8 +5,9 @@ import { CUSTOM_FORMAT_LIMITS, normalizeFormat, ratioLabel, sameFormat, type Vid
 import type { Project } from '../../../core/types';
 import { outOfFrame } from '../../../model/format-fit';
 import type { SequenceFrame } from '../../../model/sequence';
-import { applyStageTransform, STAGE_ANCHORS, stageTransform, transformPose, type StageAnchor } from '../../../model/stage-resize';
+import { applyStageTransform, STAGE_ANCHORS, stageTransform, transformFramePoses, type StageAnchor } from '../../../model/stage-resize';
 import type { DrawingImage } from '../../../render/canvas2d';
+import type { AssetLookup } from '../../../render/sprites';
 import { paintProjectFrame } from '../../../render/thumbnail';
 import type { Component, ComponentContext } from '../../component';
 import { createFormatPicker } from '../../controls/format-picker';
@@ -22,6 +23,8 @@ const CENTER: StageAnchor = STAGE_ANCHORS[4] ?? { x: 0.5, y: 0.5 };
 export interface StageSizePageOptions {
   /** Calque de dessin affiché (aperçu avant / après). */
   drawing: () => DrawingImage | null;
+  /** Images des objets importés (v2.4). */
+  asset: AssetLookup;
 }
 
 /**
@@ -231,7 +234,7 @@ export function createStageSizePage({ bus, store }: ComponentContext, options: S
     if (!active) return;
     const transform = stageTransform(project.format, target, anchor, fitContent);
     const moved = { ...applyStageTransform(project, transform), format: target };
-    const frame: SequenceFrame = { ...active, poses: Object.fromEntries(Object.entries(active.poses).map(([id, pose]) => [id, transformPose(transform, pose)])) };
+    const frame: SequenceFrame = transformFramePoses(transform, active);
     const drawing = options.drawing();
     const movedDrawing = drawing && {
       image: drawing.image,
@@ -261,7 +264,7 @@ export function createStageSizePage({ bus, store }: ComponentContext, options: S
     canvas.style.height = `${height}px`;
     canvas.width = Math.max(1, Math.round(width * pixelRatio));
     canvas.height = Math.max(1, Math.round(height * pixelRatio));
-    paintProjectFrame(canvas, project, frame, drawing);
+    paintProjectFrame(canvas, project, frame, { drawing, asset: options.asset });
   }
 
   // À l'ouverture, le brouillon repart de la taille actuelle.

@@ -17,7 +17,7 @@ const project: Project = testProject({
     }),
   ],
 });
-const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {} };
+const frame: SequenceFrame = { kind: 'keyframe', id: 'f1', poses: project.keyframes[0]?.poses ?? {}, objects: {} };
 
 const endOf = (characterId: string, nodeId: string) => {
   const character = project.characters.find((c) => c.id === characterId);

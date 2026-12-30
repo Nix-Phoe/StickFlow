@@ -16,6 +16,8 @@ export interface ProjectStorageOptions {
   library: ProjectLibrary;
   /** Vignette du projet (PNG en data URL), régénérée à chaque sauvegarde ; navigateur uniquement. */
   thumbnail?: (project: Project) => string | null;
+  /** Avant d'écrire : remet dans le magasin les images du projet qui en auraient disparu (v2.4). */
+  restoreAssets?: (project: Project) => Promise<void>;
 }
 
 /** Opérations exposées pour les tests ; l'interface passe par les événements `project:*`. */
@@ -29,7 +31,7 @@ export interface ProjectStorage {
   disconnect(): void;
 }
 
-export function connectProjectStorage({ bus, store, library, thumbnail }: ProjectStorageOptions): ProjectStorage {
+export function connectProjectStorage({ bus, store, library, thumbnail, restoreAssets }: ProjectStorageOptions): ProjectStorage {
   const setSession = (patch: Partial<Session>): void =>
     store.update((s) => ({ session: { ...s.session, ...patch } }));
   const fail = (code: Notice['code'], error: unknown): void =>
@@ -39,6 +41,7 @@ export function connectProjectStorage({ bus, store, library, thumbnail }: Projec
   async function write(id: string | undefined): Promise<void> {
     const project = store.state.project.present;
     try {
+      await restoreAssets?.(project);
       const entry = await library.save(project, id, { thumbnail: thumbnail?.(project) ?? null });
       // Le Projet a pu changer pendant l'enregistrement : on retient celui qui a été écrit.
       setSession({ documentId: entry.id, savedProject: project, notice: { kind: 'success', code: 'saved' } });

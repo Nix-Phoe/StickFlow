@@ -124,6 +124,11 @@ export function createEditorPanel({ bus, store }: ComponentContext): Component {
       bus.emit('shape:remove', { shapeId: session.selectedShapeId });
       return;
     }
+    // Un objet (v2.4) se supprime sans confirmation : Annuler suffit à le retrouver.
+    if (session.selectedObjectId) {
+      bus.emit('object:remove', { objectId: session.selectedObjectId });
+      return;
+    }
     const character = project.present.characters.find((c) => c.id === session.selectedCharacterId);
     // Supprimer un personnage retire toutes ses poses : on demande confirmation.
     if (session.editorMode === 'characters' && character && project.present.characters.length > 1) {
@@ -137,6 +142,11 @@ export function createEditorPanel({ bus, store }: ComponentContext): Component {
     const { session, project } = store.state;
     if (session.editorMode === 'environment' && session.selectedShapeId) {
       bus.emit('shape:duplicate', { shapeId: session.selectedShapeId });
+      return;
+    }
+    const object = project.present.objects.find((o) => o.id === session.selectedObjectId);
+    if (object) {
+      bus.emit('object:duplicate', { objectId: object.id, name: strings.characters.copyName(object.name) });
       return;
     }
     const character = project.present.characters.find((c) => c.id === session.selectedCharacterId);

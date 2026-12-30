@@ -9,7 +9,9 @@ import { createSegmented } from '../controls/segmented';
 import { createSlider } from '../controls/slider';
 import { h } from '../dom';
 import { icon } from '../icons';
+import { createPanelStack } from '../panel-stack';
 import { strings } from '../strings';
+import type { AssetLookup } from '../../render/sprites';
 import { backgroundKind, createBackgroundPage } from './background/background-page';
 import { paintPreview, type BackgroundPreviewSource } from './background/context';
 import type { DrawingImage } from '../../render/canvas2d';
@@ -23,6 +25,8 @@ export interface EnvironmentTabOptions {
   preview: BackgroundPreviewSource;
   /** Calque de dessin affiché (aperçu de la taille de la scène, v2.3). */
   drawing: () => DrawingImage | null;
+  /** Images des objets importés (v2.4). */
+  asset: AssetLookup;
   stockConfigured: boolean;
   stockSearch: boolean;
 }
@@ -222,38 +226,28 @@ export function createEnvironmentTab({ bus, store }: ComponentContext, options: 
 
   // Pile de pages : la page principale, et les sous-pages « Arrière-plan » et « Taille de la scène »
   // (v2.3) qui glissent par-dessus.
-  const mainPage = h('div', { class: 'panel-stack__page' }, [backgroundSection, tools, settings]);
-  const subPage = h('div', { class: 'panel-stack__page panel-stack__page--sub' });
+  const mainPage = h('div', {}, [backgroundSection, tools, settings]);
+  const subPage = h('div', {});
   backgroundPage.mount(subPage);
-  const stagePage = h('div', { class: 'panel-stack__page panel-stack__page--sub' });
-  const stageSizePage = createStageSizePage({ bus, store }, { drawing: options.drawing });
+  const stagePage = h('div', {});
+  const stageSizePage = createStageSizePage({ bus, store }, { drawing: options.drawing, asset: options.asset });
   stageSizePage.mount(stagePage);
-  const root = h('div', { class: 'environment-tab panel-stack' }, [mainPage, subPage, stagePage]);
-  type Page = 'main' | 'background' | 'stage';
-  const pages: Record<Page, HTMLElement> = { main: mainPage, background: subPage, stage: stagePage };
-  const currentPage = (): Page => (store.state.session.stageSizePage ? 'stage' : store.state.session.backgroundPage.open ? 'background' : 'main');
-
-  function showPage(moveFocus: boolean): void {
-    const previous = root.dataset.page as Page | undefined;
-    const page = currentPage();
-    if (previous === page && moveFocus) return;
-    root.dataset.page = page;
-    for (const [name, element] of Object.entries(pages)) {
-      element.inert = name !== page;
-      element.classList.toggle('is-current', name === page);
-    }
-    if (!moveFocus) return;
-    if (page !== 'main') pages[page].querySelector<HTMLElement>('.background-page__back')?.focus();
-    else (previous === 'stage' ? stageSizeRow : backgroundRow).focus();
-  }
-  showPage(false);
+  const currentPage = (): 'main' | 'background' | 'stage' =>
+    store.state.session.stageSizePage ? 'stage' : store.state.session.backgroundPage.open ? 'background' : 'main';
+  const stack = createPanelStack(
+    'environment-tab',
+    mainPage,
+    { background: { element: subPage, opener: backgroundRow }, stage: { element: stagePage, opener: stageSizeRow } },
+    currentPage(),
+  );
+  const root = stack.element;
 
   cleanups.push(
     () => backgroundPage.destroy(),
     () => stageSizePage.destroy(),
     options.preview.onChange(paintRow),
-    store.watch((s) => s.session.backgroundPage.open, () => showPage(true)),
-    store.watch((s) => s.session.stageSizePage, () => showPage(true)),
+    store.watch((s) => s.session.backgroundPage.open, () => stack.show(currentPage())),
+    store.watch((s) => s.session.stageSizePage, () => stack.show(currentPage())),
     store.watch(
       (s) => s.project.present.format,
       (format) => {

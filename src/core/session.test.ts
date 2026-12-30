@@ -4,7 +4,7 @@ import type { SequenceFrame } from '../model/sequence';
 import { testCharacter, testProject, testShape } from '../test/fixtures';
 import { clearSelection, createSession, fitSessionToSequence, selectPart, type Session } from './session';
 
-const frame = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {} });
+const frame = (id: string): SequenceFrame => ({ kind: 'keyframe', id, poses: {}, objects: {} });
 const sequence = [frame('a'), frame('b'), frame('c')];
 const project = testProject({
   characters: [testCharacter('c1'), testCharacter('c2')],

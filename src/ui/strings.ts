@@ -4,10 +4,11 @@ import type { FormatPreset } from '../core/formats';
 import type { ProjectSort, ProjectView, ThemePreference, VideoFileType } from '../core/home-state';
 import type { HomeSection } from '../core/router';
 import type { TemplateId } from '../templates';
-import type { BackgroundTab } from '../core/session';
+import type { BackgroundTab, ObjectTab } from '../core/session';
 import type {
   AssetErrorCode,
   BuiltinBackgroundId,
+  BuiltinObjectId,
   ColorHarmony,
   EditorMode,
   ExportFormat,
@@ -79,9 +80,54 @@ export const strings = {
     moveDown: 'Descendre (à l’arrière-plan)',
     remove: 'Supprimer',
     confirmRemove: (name: string): string => `Supprimer « ${name} » de toute l’animation ?`,
-    noSelection: 'Sélectionnez un personnage dans la liste ou sur la scène.',
+    noSelection: 'Sélectionnez un personnage ou un objet dans la liste ou sur la scène.',
     parts: 'Parties',
     whole: 'Tout',
+  },
+
+  /** Objets animables (v2.4), dans l'onglet Personnages. */
+  objects: {
+    section: 'Objets',
+    add: 'Ajouter un objet',
+    tabsLabel: 'Catégorie d’objets',
+    tabs: { weapons: 'Armes', sport: 'Sport', accessories: 'Accessoires', images: 'Mes images' } satisfies Record<ObjectTab, string>,
+    builtins: {
+      sword: 'Épée',
+      dagger: 'Dague',
+      axe: 'Hache',
+      bow: 'Arc',
+      shield: 'Bouclier',
+      'soccer-ball': 'Ballon de soccer',
+      basketball: 'Ballon de basketball',
+      'tennis-racket': 'Raquette de tennis',
+      'hockey-stick': 'Bâton de hockey',
+      'baseball-bat': 'Batte de baseball',
+      bottle: 'Gourde',
+      whistle: 'Sifflet',
+      dumbbell: 'Haltère',
+      cone: 'Cône d’entraînement',
+      stopwatch: 'Chronomètre',
+    } satisfies Record<BuiltinObjectId, string>,
+    importedName: 'Image',
+    added: (name: string): string => `« ${name} » ajouté à la scène.`,
+    // Mes images
+    choose: 'Choisir un PNG',
+    dropHint: 'Ou glissez-déposez une image ici (ou sur la scène), ou collez-la avec Ctrl+V (⌘+V sur Mac).',
+    formatsHint: 'PNG, 20 Mo au plus. La transparence est conservée.',
+    noRecents: 'Les images importées comme objets apparaîtront ici.',
+    imported: 'Image ajoutée à la scène.',
+    opaque: 'Image ajoutée, mais elle n’a aucun pixel transparent : son fond sera visible.',
+    // Objet sélectionné
+    behind: 'Derrière',
+    actions: 'Actions sur l’objet sélectionné',
+    flip: 'Retourner horizontalement (sur cette image)',
+    moveUp: 'Monter (puis devant les personnages)',
+    moveDown: 'Descendre (puis derrière les personnages)',
+    x: 'Position X',
+    y: 'Position Y',
+    angle: 'Angle',
+    size: 'Taille',
+    inspectorHint: 'Position depuis le centre de la scène. Ces réglages valent pour l’image active.',
   },
 
   /** Noms des parties du stickman par défaut (id du nœud qui termine le segment). */
@@ -345,6 +391,7 @@ export const strings = {
     tintColors: { '#000000': 'Noir', '#ffffff': 'Blanc', '#1b2a4a': 'Bleu nuit', '#704214': 'Sépia' } as Record<string, string>,
     errors: {
       unsupported: 'Ce fichier n’est pas une image PNG, JPEG ou WebP.',
+      'not-png': 'Un objet doit être une image PNG.',
       svg: 'Les images SVG ne sont pas acceptées (elles peuvent contenir des scripts).',
       'too-large': 'Cette image dépasse 20 Mo.',
       unreadable: 'Cette image est illisible ou abîmée.',

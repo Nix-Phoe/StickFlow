@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Background, ImageBackground } from '../core/types';
-import { testProject } from '../test/fixtures';
 import {
   BACKGROUND_LIMITS,
   BUILTIN_BACKGROUND_IDS,
-  backgroundAssetIds,
   imageBackground,
   mergeBackground,
   normalizeBackground,
@@ -104,13 +102,6 @@ describe('mergeBackground', () => {
   });
 });
 
-describe('backgroundAssetIds', () => {
-  it('lists the image used by the project, if any', () => {
-    const project = testProject();
-    expect(backgroundAssetIds(project)).toEqual([]);
-    expect(backgroundAssetIds({ ...project, environment: { ...project.environment, background: image() } })).toEqual(['a1']);
-  });
-});
 
 describe('built-in backgrounds', () => {
   it('are drawn by code (no image file) and listed once', () => {

@@ -69,6 +69,68 @@ export interface Keyframe {
   id: string;
   /** Pose de chaque personnage, indexée par id de personnage. */
   poses: Record<string, FramePose>;
+  /** Pose de chaque objet, indexée par id d'objet (v2.4). */
+  objects: Record<string, ObjectPose>;
+  /**
+   * Frame générée retouchée (v2.4) : sa place (0 à 1, exclus) entre l'image clé ordinaire qui la
+   * précède et la suivante. Elle remplace une frame générée au lieu de s'ajouter aux autres.
+   */
+  at?: number;
+}
+
+// ---------- Objets (v2.4, ADR 0008) ----------
+
+/** Objets intégrés, dessinés par le code (src/objects/builtin/). */
+export const BUILTIN_OBJECT_IDS = [
+  'sword',
+  'dagger',
+  'axe',
+  'bow',
+  'shield',
+  'soccer-ball',
+  'basketball',
+  'tennis-racket',
+  'hockey-stick',
+  'baseball-bat',
+  'bottle',
+  'whistle',
+  'dumbbell',
+  'cone',
+  'stopwatch',
+] as const;
+export type BuiltinObjectId = (typeof BUILTIN_OBJECT_IDS)[number];
+
+/** Ce que montre un objet : un dessin intégré, ou une image du magasin d'assets (taille en pixels). */
+export type ObjectSource =
+  | { type: 'builtin'; id: BuiltinObjectId }
+  | { type: 'image'; assetId: string; width: number; height: number };
+
+/** Place d'un objet : derrière ou devant tous les personnages. */
+export type ObjectPlane = 'back' | 'front';
+
+/** Objet animable : le même dans toutes les frames ; sa pose change d'une image clé à l'autre. */
+export interface SceneObject {
+  id: string;
+  name: string;
+  /** Masqué : ni affiché ni exporté. */
+  visible: boolean;
+  /** Verrouillé : affiché, mais impossible à sélectionner sur la scène. */
+  locked: boolean;
+  /** Derrière ou devant tous les personnages. */
+  plane: ObjectPlane;
+  source: ObjectSource;
+}
+
+/** Pose d'un objet dans une frame. */
+export interface ObjectPose {
+  /** Centre, en unités du monde. */
+  position: Vec2;
+  /** Radians. */
+  rotation: number;
+  /** 1 = taille de base ; les proportions sont toujours gardées. */
+  scale: number;
+  /** Retourné horizontalement (avant la rotation). */
+  flipped: boolean;
 }
 
 export type ShapeKind = 'square' | 'circle' | 'rectangle' | 'triangle' | 'line';
@@ -160,6 +222,9 @@ export type Background = ColorBackground | GradientBackground | BuiltinBackgroun
 /** Origine d'une image du magasin d'assets. */
 export type AssetSource = 'device' | 'stock' | 'url';
 
+/** À quoi sert une image (v2.4) : chaque sous-page ne propose que ses images récentes. */
+export type AssetUsage = 'background' | 'object';
+
 /** Description d'une image du magasin d'assets, sans son fichier. */
 export interface AssetSummary {
   id: string;
@@ -167,6 +232,8 @@ export interface AssetSummary {
   height: number;
   mimeType: string;
   source: AssetSource;
+  /** Absent (avant la v2.4) = arrière-plan. */
+  usage?: AssetUsage;
   credit?: ImageCredit;
   /** Petite vignette (JPEG en data URL) pour les images récentes ; `null` si elle n'a pas pu être faite. */
   thumbnail: string | null;
@@ -197,6 +264,7 @@ export interface StockPhoto {
 /** Pourquoi une image n'a pas pu être importée, ou une recherche aboutir. */
 export type AssetErrorCode =
   | 'unsupported'
+  | 'not-png'
   | 'svg'
   | 'too-large'
   | 'unreadable'
@@ -259,6 +327,8 @@ export interface Project {
   format: VideoFormat;
   /** Dans l'ordre d'affichage : le dernier est dessiné au-dessus. Au moins un. */
   characters: Character[];
+  /** Objets animables (v2.4) : ceux de derrière d'abord, puis dans l'ordre d'affichage. */
+  objects: SceneObject[];
   keyframes: Keyframe[];
   environment: Environment;
   /** 8 dernières couleurs utilisées, la plus récente en premier. */
@@ -345,6 +415,8 @@ export const LIMITS = {
    * de taille de la scène garde la taille du contenu en pixels.
    */
   characterScaleRange: { min: 0.1, max: 8 },
+  /** Taille d'un objet : 5 % à 1000 % de sa taille de base (v2.4). */
+  objectScale: { min: 0.05, max: 10 },
   recentColors: 8,
   /** Zones de couleur par partie. */
   bandsPerPart: 4,

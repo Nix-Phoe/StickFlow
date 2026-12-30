@@ -35,7 +35,7 @@ export function createToolbar({ bus, store }: ComponentContext): Component {
       id: ids.editorButton,
       class: 'toolbar__editor',
       // Le nom accessible commence par le libellé visible (WCAG 2.5.3), même quand il est masqué.
-      'aria-label': `${editorStrings.buttonTitle} : ${editorStrings.open}`,
+      'aria-label': editorStrings.buttonLabel,
       title: editorStrings.open,
       'data-action': 'panel:toggle',
     },

@@ -1,4 +1,4 @@
-import { THEMES, type Preferences, type ThemePreference } from '../../../core/home-state';
+import { LANGUAGES, THEMES, type Language, type Preferences, type ThemePreference } from '../../../core/home-state';
 import { LIMITS } from '../../../core/types';
 import type { Component } from '../../component';
 import { createFormatPicker } from '../../controls/format-picker';
@@ -8,7 +8,7 @@ import { createStepper } from '../../controls/stepper';
 import { h } from '../../dom';
 import { formatBytes } from '../../format';
 import { icon } from '../../icons';
-import { strings } from '../../strings';
+import { LANGUAGE_NAMES, strings } from '../../strings';
 import { chooseFile, PROJECT_FILE_ACCEPT } from '../../transfer';
 import type { HomeContext } from './context';
 
@@ -18,11 +18,19 @@ const t = strings.home.settingsSheet;
 export const PUBLIC_PAGES = { privacy: '/confidentialite', about: '/a-propos' } as const;
 
 /**
- * Réglages : thème, format, IPS et images IA (v2.3) des nouveaux projets, vidéos stockées ; protection du
+ * Réglages : langue (v2.5), thème, format, IPS et images IA (v2.3) des nouveaux projets, vidéos stockées ; protection du
  * stockage, sauvegarde et restauration de tous les projets, pages publiques et version (v2.2).
  */
 export function createSettingsSheet({ bus, store }: HomeContext): Component {
   const { preferences } = store.state;
+  const language = createSegmented<Language>({
+    label: t.language,
+    action: 'settings:change',
+    className: 'settings__language',
+    options: LANGUAGES.map((value) => ({ value, label: LANGUAGE_NAMES[value] })),
+    value: preferences.language,
+    onChange: (value) => bus.emit('settings:change', { language: value }),
+  });
   const theme = createSegmented<ThemePreference>({
     label: t.theme,
     action: 'settings:change',
@@ -99,6 +107,7 @@ export function createSettingsSheet({ bus, store }: HomeContext): Component {
     title: t.title,
     closeLabel: t.close,
     body: [
+      h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.language]), language.element]),
       h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.theme]), theme.element]),
       h('div', { class: 'sheet__field' }, [h('span', { class: 'sheet__label' }, [t.defaultFormat]), format.element]),
       h('div', { class: 'sheet__row' }, [h('label', { class: 'sheet__label', for: 'settings-fps' }, [t.defaultFps]), fps.element]),
@@ -118,6 +127,7 @@ export function createSettingsSheet({ bus, store }: HomeContext): Component {
     store.watch(
       (s) => s.preferences,
       (value) => {
+        language.setValue(value.language);
         theme.setValue(value.theme);
         format.setValue(value.defaultFormat);
         fps.setValue(value.defaultFps);

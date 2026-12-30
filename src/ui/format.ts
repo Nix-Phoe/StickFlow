@@ -1,7 +1,7 @@
-// Durées, tailles de fichiers et noms des formats de vidéo, à la française.
+// Durées, tailles de fichiers et noms des formats de vidéo, dans la langue de l'interface.
 
 import { ratioLabel, type VideoFormat } from '../core/formats';
-import { strings } from './strings';
+import { currentLanguage, strings } from './strings';
 
 /** Nom du format (le même partout dans l'app). */
 export function formatName(format: VideoFormat): string {
@@ -23,16 +23,15 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-const UNITS = ['o', 'ko', 'Mo', 'Go', 'To'] as const;
-const number = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
 /** « 12,4 Mo » (unités de 1024 octets). */
 export function formatBytes(bytes: number): string {
+  const units = strings.units.bytes;
   let value = Math.max(0, bytes);
   let unit = 0;
-  while (value >= 1024 && unit < UNITS.length - 1) {
+  while (value >= 1024 && unit < units.length - 1) {
     value /= 1024;
     unit += 1;
   }
-  return `${number.format(value)} ${UNITS[unit]}`;
+  return `${new Intl.NumberFormat(currentLanguage(), { maximumFractionDigits: 1 }).format(value)} ${units[unit]}`;
 }

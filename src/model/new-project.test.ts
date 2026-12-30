@@ -30,6 +30,12 @@ describe('createProject', () => {
     expect(template).toEqual(frozen);
   });
 
+  it('names the single character of a template in the language of the interface (v2.5)', () => {
+    const template = testProject();
+    const project = createProject({ name: 'x', format: DEFAULT_FORMAT, characterName: 'Character 1', template });
+    expect(project.characters.map((c) => [c.id, c.name])).toEqual([[template.characters[0]?.id, 'Character 1']]);
+  });
+
   it('keeps the fps of the template when none is chosen, and clamps a chosen one', () => {
     const template = testProject({ fps: 8 });
     expect(createProject({ name: 'x', format: DEFAULT_FORMAT, characterName: 'P', template }).fps).toBe(8);

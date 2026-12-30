@@ -2,6 +2,13 @@
 
 Toutes les évolutions notables de StickFlow. Les numéros suivent le [versionnage sémantique](https://semver.org/lang/fr/).
 
+## 2.5.0 — Interface en anglais
+
+- Réglages : nouveau choix « Langue », Français ou English. Toute l’interface change aussitôt, sans recharger, et le choix est gardé sur l’appareil. Le français reste la langue par défaut.
+- Les dates, les nombres et les tailles de fichiers suivent la langue (« il y a 2 h » / « 2 hr. ago », « 12,4 Mo » / « 12.4 MB »).
+- Un nouveau projet, même créé depuis un modèle, nomme son personnage dans la langue choisie. Les noms déjà enregistrés ne changent pas.
+- Les pages Confidentialité et À propos restent en français.
+
 ## 2.4.0 — Objets animables
 
 - Onglet Personnages : section « Objets » et bouton « Ajouter un objet », qui ouvre une sous-page `Armes | Sport | Accessoires | Mes images`.

@@ -168,7 +168,7 @@ describe('connectHomeIntents: recherche, tri, vue et réglages', () => {
     bus.emit('home:sort', { sort: 'az' });
     bus.emit('home:view', { view: 'list' });
     bus.emit('settings:change', { theme: 'dark', defaultFps: 999, defaultFormat: presetFormat('portrait'), aiGroups: 'expanded' });
-    expect(state().preferences).toEqual({ sort: 'az', view: 'list', theme: 'dark', defaultFps: 60, defaultFormat: presetFormat('portrait'), installInviteDismissed: false, aiGroups: 'expanded' });
+    expect(state().preferences).toEqual({ sort: 'az', view: 'list', theme: 'dark', defaultFps: 60, defaultFormat: presetFormat('portrait'), installInviteDismissed: false, language: 'fr', aiGroups: 'expanded' });
     expect(preferences.load()).toEqual(state().preferences);
   });
 

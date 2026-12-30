@@ -35,7 +35,8 @@ import { createVideoGrid } from '../ui/components/home/video-grid';
 import { createVideoPlayerSheet } from '../ui/components/home/video-player-sheet';
 import { h } from '../ui/dom';
 import { downloadBlob } from '../ui/download';
-import { strings } from '../ui/strings';
+import { applyLanguage } from '../ui/language';
+import { currentLanguage, strings } from '../ui/strings';
 import type { AssetStore } from '../storage/asset-store';
 import type { StorageProtection } from '../storage/storage-protection';
 import type { Installer } from '../app/install';
@@ -96,7 +97,15 @@ export function createHomeView({ section, library, preferences, videos, assets, 
     preferences,
     navigate,
     templates,
-    names: { project: strings.defaultProjectName, character: strings.characters.defaultName(1) },
+    // Lus à chaque création : la langue peut changer entre-temps.
+    names: {
+      get project() {
+        return strings.defaultProjectName;
+      },
+      get character() {
+        return strings.characters.defaultName(1);
+      },
+    },
     // Un projet importé avec des images ou un dessin : sa carte génère la vignette, une fois tout décodé.
     thumbnail: (project) =>
       projectAssetIds(project).length > 0 || Object.keys(project.environment.drawing.tiles).length > 0 ? null : projectThumbnail(project),
@@ -145,26 +154,59 @@ export function createHomeView({ section, library, preferences, videos, assets, 
     document.title = next === 'home' ? strings.documentTitle.home : `${strings.home.sections[next]} · ${strings.appName}`;
   }
 
+  let uiCleanups: Array<() => void> = [];
+  function buildUi(): void {
+    // Dans l'ordre de lecture : barre latérale, contenu, bouton « + », feuilles, messages.
+    const sidebar = createSidebar(context);
+    sidebar.mount(root);
+    root.append(main);
+    const topBar = createTopBar(context);
+    topBar.mount(content);
+    const rest = [
+      createFloatingAddButton,
+      createCreateProjectSheet,
+      createExportSheet,
+      createVideoPlayerSheet,
+      createSettingsSheet,
+      createHomeNotice,
+    ].map((create) => create(context));
+    rest.forEach((component) => component.mount(root));
+    uiCleanups = [...[sidebar, topBar, ...rest].map((component) => () => component.destroy()), store.watch((s) => s.section, showSection)];
+  }
+  function clearUi(): void {
+    sectionComponents.forEach((component) => component.destroy());
+    sectionComponents = [];
+    uiCleanups.reverse().forEach((cleanup) => cleanup());
+    uiCleanups = [];
+  }
+
+  /**
+   * Changer de langue (v2.5) reconstruit l'interface. L'état de l'accueil est gardé ; la feuille ouverte
+   * (les Réglages) est rouverte une fois dans la page, car un `<dialog>` ne s'ouvre pas avant.
+   * Attend la fin de la notification en cours, dont les composants font partie.
+   */
+  let destroyed = false;
+  function switchLanguage(): void {
+    queueMicrotask(() => {
+      const { language } = store.state.preferences;
+      if (destroyed || language === currentLanguage()) return;
+      applyLanguage(language);
+      const { scrollTop } = main;
+      const { sheet } = store.state;
+      store.update({ sheet: null });
+      clearUi();
+      buildUi();
+      main.scrollTop = scrollTop;
+      store.update({ sheet });
+      root.querySelector<HTMLElement>('.settings__language [aria-checked="true"]')?.focus();
+    });
+  }
+
   return {
     mount(parent) {
       parent.append(root);
-      // Dans l'ordre de lecture : barre latérale, contenu, bouton « + », feuilles, messages.
-      const sidebar = createSidebar(context);
-      sidebar.mount(root);
-      root.append(main);
-      const topBar = createTopBar(context);
-      topBar.mount(content);
-      const rest = [
-        createFloatingAddButton,
-        createCreateProjectSheet,
-        createExportSheet,
-        createVideoPlayerSheet,
-        createSettingsSheet,
-        createHomeNotice,
-      ].map((create) => create(context));
-      rest.forEach((component) => component.mount(root));
-      cleanups.push(...[sidebar, topBar, ...rest].map((component) => () => component.destroy()));
-      cleanups.push(store.watch((s) => s.section, showSection));
+      buildUi();
+      cleanups.push(store.watch((s) => s.preferences.language, switchLanguage));
     },
     update(route) {
       if (route.name === 'editor') return false;
@@ -175,7 +217,8 @@ export function createHomeView({ section, library, preferences, videos, assets, 
       return true;
     },
     destroy() {
-      sectionComponents.forEach((component) => component.destroy());
+      destroyed = true;
+      clearUi();
       cleanups.reverse().forEach((cleanup) => cleanup());
       root.remove();
     },

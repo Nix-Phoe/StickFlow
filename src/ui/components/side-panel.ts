@@ -453,8 +453,8 @@ function labelFor(id: string, text: string): HTMLLabelElement {
 /** Texte de la notification : nom du fichier pour un export, détail technique pour un échec. */
 function noticeText({ code, kind, detail }: Notice): string {
   const text = t.notices[code];
-  if (code === 'exported' && detail) return `${text} : ${detail}`;
-  if (kind === 'error' && detail) return `${text} (${detail})`;
+  if (code === 'exported' && detail) return t.noticeFile(text, detail);
+  if (kind === 'error' && detail) return t.noticeError(text, detail);
   return text;
 }
 

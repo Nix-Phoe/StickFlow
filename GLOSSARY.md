@@ -45,7 +45,7 @@ La page d'ouverture de l'app : rechercher, créer (raccourcis de format, modèle
 _Avoid_ : tableau de bord, galerie, menu principal
 
 **Préférences** :
-Les choix mémorisés sur l'appareil, hors de tout Projet : thème, tri et vue de « Mes projets », format et IPS proposés pour un nouveau Projet, invitation à installer l'app refusée.
+Les choix mémorisés sur l'appareil, hors de tout Projet : thème, langue, tri et vue de « Mes projets », format et IPS proposés pour un nouveau Projet, invitation à installer l'app refusée.
 _Avoid_ : réglages du projet, Session
 
 **Session** :

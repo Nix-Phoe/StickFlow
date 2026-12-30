@@ -23,6 +23,7 @@ import { createVideoLibrary } from './storage/video-store';
 import { createErrorDialog } from './ui/components/app/error-dialog';
 import { showUnsupportedScreen } from './ui/components/app/unsupported-screen';
 import { mountUpdateBanner } from './ui/components/app/update-banner';
+import { applyLanguage } from './ui/language';
 import { applyTheme } from './ui/theme';
 import { createHomeView } from './views/home-view';
 import { createViewHost } from './views/view-host';
@@ -30,9 +31,11 @@ import { createViewHost } from './views/view-host';
 const root = document.querySelector<HTMLElement>('#app');
 if (!root) throw new Error('Élément #app introuvable');
 
-// Préférences de l'appareil (thème, tri, vue, format par défaut) : le thème s'applique dès le départ.
+// Préférences de l'appareil (thème, langue, tri, vue…) : thème et langue s'appliquent dès le départ.
 const preferences = createLocalPreferences();
-applyTheme(normalizePreferences(preferences.load()).theme);
+const { theme, language } = normalizePreferences(preferences.load());
+applyTheme(theme);
+applyLanguage(language);
 
 if (supportsWebGL2()) start(root);
 else showUnsupportedScreen(root);

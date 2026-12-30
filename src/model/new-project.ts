@@ -11,7 +11,7 @@ export interface NewProjectOptions {
   format: VideoFormat;
   /** IPS choisi ; sans valeur, celui du modèle (12 sans modèle). */
   fps?: number;
-  /** Nom du personnage de départ (sans modèle). */
+  /** Nom du personnage de départ, dans la langue de l'interface (v2.5 : aussi celui d'un modèle à un personnage). */
   characterName: string;
   /** Projet de départ, copié : il n'est jamais modifié. */
   template?: Project;
@@ -24,8 +24,10 @@ const DEFAULT_FPS = 12;
 export function createProject({ name, format, fps, characterName, template, aiGroups = 'collapsed' }: NewProjectOptions): Project {
   const base = template ? structuredClone(template) : blankProject(characterName);
   const chosenFps = fps ?? base.fps;
+  const [character, ...others] = base.characters;
   return {
     ...base,
+    characters: character && others.length === 0 ? [{ ...character, name: characterName }] : base.characters,
     name,
     format,
     fps: clamp(Math.round(chosenFps), LIMITS.fps.min, LIMITS.fps.max),

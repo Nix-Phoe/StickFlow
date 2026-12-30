@@ -9,10 +9,13 @@ import { clamp, LIMITS, type ProjectSummary, type ProjectUi } from './types';
 export type ProjectSort = 'modified' | 'created' | 'az' | 'za';
 export type ProjectView = 'grid' | 'list';
 export type ThemePreference = 'auto' | 'light' | 'dark';
+/** Langue de l'interface (v2.5). */
+export type Language = 'fr' | 'en';
 
 export const PROJECT_SORTS: readonly ProjectSort[] = ['modified', 'created', 'az', 'za'];
 export const PROJECT_VIEWS: readonly ProjectView[] = ['grid', 'list'];
 export const THEMES: readonly ThemePreference[] = ['auto', 'light', 'dark'];
+export const LANGUAGES: readonly Language[] = ['fr', 'en'];
 
 /** Nombre de projets montrés sur la page d'accueil (« Voir tout » mène aux autres). */
 export const RECENT_PROJECTS = 8;
@@ -22,6 +25,7 @@ export interface Preferences {
   sort: ProjectSort;
   view: ProjectView;
   theme: ThemePreference;
+  language: Language;
   /** Format et IPS proposés pour un nouveau projet. */
   defaultFormat: VideoFormat;
   defaultFps: number;
@@ -35,6 +39,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   sort: 'modified',
   view: 'grid',
   theme: 'auto',
+  language: 'fr',
   defaultFormat: DEFAULT_FORMAT,
   defaultFps: 12,
   installInviteDismissed: false,
@@ -197,6 +202,7 @@ export function normalizePreferences(value: unknown): Preferences {
     sort: pick(PROJECT_SORTS, raw.sort, DEFAULT_PREFERENCES.sort),
     view: pick(PROJECT_VIEWS, raw.view, DEFAULT_PREFERENCES.view),
     theme: pick(THEMES, raw.theme, DEFAULT_PREFERENCES.theme),
+    language: pick(LANGUAGES, raw.language, DEFAULT_PREFERENCES.language),
     defaultFormat,
     defaultFps:
       typeof raw.defaultFps === 'number' && Number.isFinite(raw.defaultFps)

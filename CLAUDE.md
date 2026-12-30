@@ -103,6 +103,10 @@ Règles communes aux fonctionnalités IA :
 - Chaque image clé a sa pose de l'objet : déplacer, pivoter (Maj : pas de 15°), redimensionner (proportions gardées), à la souris et au toucher ; flèches (Maj : pas fin), Suppr, Ctrl/⌘+D. Pelure d'oignon, Fluidité et Répétition s'y appliquent ; modifier une frame générée la convertit en image clé. Tout s'annule.
 - Hors périmètre : attacher un objet à la main d'un personnage.
 
+### 2.10 Version 2.5 (réalisée) : interface en anglais
+- Réglages : « Langue », `Français | English` (chaque nom dans sa langue). L'interface change aussitôt, la feuille des Réglages reste ouverte ; choix gardé dans les préférences de l'appareil, français par défaut (pas de détection de la langue du navigateur).
+- Restent en français : les pages publiques (Confidentialité, À propos, 404), le message de démarrage d'`index.html` et le manifeste. Les noms déjà enregistrés (projets, personnages, objets) ne sont jamais traduits.
+
 ---
 
 ## 3. Interface (UI)
@@ -231,7 +235,7 @@ src/core/intents.ts      # Traduit les événements de l'UI en changements du st
 src/core/id.ts           # Génération d'identifiants
 src/ui/component.ts      # Contrat Component { mount, destroy } + ComponentContext { bus, store }
 src/ui/dom.ts            # Aide h() de création d'éléments, ids partagés, media query du tiroir
-src/ui/strings.ts        # Tous les textes de l'interface (français)
+src/ui/strings.ts        # Textes de l'interface dans la langue choisie (dictionnaires dans ui/locales/, v2.5)
 src/ui/controls/         # Primitives réutilisables : icon-button, switch, segmented, slider, stepper
 src/ui/styles/controls.css
 ```
@@ -433,6 +437,11 @@ src/ui/components/objects/              # objects-section (liste, actions, régl
 src/ui/styles/components/objects.css
 docs/adr/0008-objets-animables.md
 ```
+Fichiers ajoutés en version 2.5 (langue) :
+```
+src/ui/locales/fr.ts, en.ts             # Textes par langue ; le français donne la structure (type `Strings`)
+src/ui/language.ts                      # applyLanguage : textes et attribut lang de la page
+```
 `render/camera.ts` : `createCamera` prend le centre de la vue ; `ui/controls/menu.ts` : bouton personnalisable, éléments à cocher, raccourcis affichés ; `ui/controls/format-picker.ts` : `customInputs: false` ; `model/shape.ts` : `shapeHandles` / `pickShapeHandle` prennent `helper` ; `model/character.ts` : `placeNewCharacter` autour d'un point.
 
 `views/view-host.ts` accepte une vue chargée à la demande (promesse) et gagne `save()` (enregistrer sans quitter) ; `storage/library.ts` : `save(…, { dates })` garde les dates d'un projet importé ; `storage/asset-store.ts` : `add(…, { id })` garde l'id d'une image importée s'il est libre.
@@ -489,6 +498,7 @@ Il n’y a pas de `core/history.ts` : l’historique est interne au module Proje
 - **Objets (v2.4, ADR 0008)** : `Project.objects` (nom, visible, verrouillé, plan, source) et une `ObjectPose` par objet dans chaque image clé ; le module Projet garantit une pose de chaque objet, et d'eux seuls. `SequenceFrame.objects` suit la courbe de la Fluidité (angle par le plus court chemin, taille bornée de 5 à 1000 %) ; le retournement ne s'interpole pas. « Retourner » inverse aussi l'angle : on obtient l'image miroir vue à l'écran. Monter / Descendre passent d'un plan à l'autre au bord du plan. Un geste (jeton `gesture`) = une étape d'annulation. Saisie : poignées de l'objet sélectionné > nœuds du personnage sélectionné > objets devant > parties > objets derrière > cadre d'un personnage.
 - **Rendu des objets (v2.4)** : `buildSceneLayers` produit des couches `sprites`, dessinées en WebGL 2 (textures avec mipmaps) et en Canvas 2D (vignettes, cartes, export : vectoriel, donc net) avec la même géométrie. `createObjectImages` garde décodées toutes les images du projet affiché ; l'export et les vignettes attendent leur chargement.
 - **Images utilisées (v2.4)** : `projectAssetIds` est **la seule liste** des images d'un projet (arrière-plan et objets) : index, suppression, `.stickflow`. Un asset porte `usage` (`background` par défaut, ou `object`) pour les images récentes de chaque sous-page. Une image d'objet est réduite à 2048 px de long côté, en WebP ou en PNG (jamais en JPEG, qui perdrait la transparence).
+- **Langue (v2.5)** : `Preferences.language` (`fr` ou `en`). `strings` est un seul arbre dont `setLanguage` remplace les textes **en place** : les composants gardent leur raccourci `const t = strings.xxx`, mais ne doivent pas copier un texte dans une constante de module. Changer de langue reconstruit l'interface de l'accueil (`home-view.ts`), l'état étant gardé ; l'éditeur, monté ensuite, est déjà dans la bonne langue. Tout nouveau texte va dans `fr.ts` **et** `en.ts` (sinon la compilation échoue) ; phrase entière dans le dictionnaire, jamais assemblée dans un composant (ponctuation et ordre des mots changent). Dates et nombres : `Intl` avec `currentLanguage()`. `src/ui/strings.test.ts` vérifie que les deux langues ont les mêmes textes.
 - **Thème (v2.0)** : Automatique (système), Clair ou Sombre imposé par `data-theme` sur `<html>`. Les couleurs sombres sont déclarées deux fois dans `tokens.css` (automatique et imposé), gardées identiques par `tokens.test.ts`.
 - **Rendu** : `EditorView` passe le canvas `#stage` et le calque de dessin à `connectStageView`. Le rendu lit la taille au moment de dessiner (`canvas.width`/`height`), redessine tout de suite sur `canvas:resize` (évite un clignotement) et à la demande sinon. Les couleurs lues par WebGL viennent des tokens CSS et doivent rester en **hexadécimal** (ex. `--color-stickman`).
 - **Manipulation** : `CanvasArea` émet le pointeur brut (`stage:pointer:*`, en pixels CSS avec la taille du canvas, plus `pointerType`, `shiftKey`, `pressure`) et les touches (`node:cycle`, `node:nudge`, `node:select`) ; `interaction/character-manipulation.ts` fait la sélection et le glisser, et émet `frame:pose:change` (frame désignée par son **id**). Zone de saisie d'une poignée : 22 px CSS de rayon (cible de 44 px). Pas de manipulation pendant la lecture ; les poignées ne s'affichent qu'en mode Personnage.
@@ -527,7 +537,7 @@ Il n’y a pas de `core/history.ts` : l’historique est interne au module Proje
 | `home:sort` / `home:view` | `{ sort: 'modified' \| 'created' \| 'az' \| 'za' }` / `{ view: 'grid' \| 'list' }` |
 | `home:sheet` | `{ sheet }` : `{ kind: 'create', templateId }`, `{ kind: 'export', projectId }`, `{ kind: 'settings' }`, `{ kind: 'video', videoId }` ou `null` |
 | `home:hero:visibility` | `{ visible }` (v2.0.1 : la bannière entre à l'écran ou en sort ; bouton flottant « + ») |
-| `settings:change` | `Partial<Preferences>` (thème, format et IPS par défaut, tri, vue) |
+| `settings:change` | `Partial<Preferences>` (thème, langue, format et IPS par défaut, tri, vue) |
 | `video:delete` | `{ videoId }` |
 | `videos:prune`, `videos:clear` | — (supprimer les plus anciennes / toutes) |
 | `editMode:change` | `{ mode: 'characters' \| 'environment' }` (remplace `editor:mode:change`, v1.0) |
@@ -800,6 +810,7 @@ Module Projet (revue d'architecture, candidat 1, **réalisé**) — `src/model/p
    - **7A — Déploiement web (PWA)**, version 2.2 (voir 2.7) : Worker unique (site + `/api/*`), PWA installable et hors ligne, mises à jour annoncées, fichiers `.stickflow` et sauvegarde, stockage protégé, en-têtes et CSP, pages publiques, référencement, CI. ✅ (mise en ligne : étapes manuelles de `DEPLOY.md`)
    - **Version 2.3** (voir 2.8) : repli des images IA dans la timeline, taille de la scène (ancrage, adaptation du contenu), zoom et déplacement de la vue, fichier v5. ✅
    - **Version 2.4** (voir 2.9) : objets animables — quinze objets intégrés, images PNG, pose par image clé, plans devant / derrière, fichier v6. ✅
+   - **Version 2.5** (voir 2.10) : interface en français ou en anglais, au choix dans les Réglages. ✅
    - **7B — Google Play** : Capacitor, icône adaptative, fiche et captures, test fermé.
 8. **Phase 8 — IA avancée** : modèle de *motion in-betweening*, effets prédéfinis, prompt.
 
@@ -807,7 +818,7 @@ Module Projet (revue d'architecture, candidat 1, **réalisé**) — `src/model/p
 
 ## 7. Conventions
 - Vocabulaire métier : utiliser les termes de **`GLOSSARY.md`** (Projet, Session, image clé, frame générée…). Les décisions d'architecture durables vont dans `docs/adr/`.
-- Code et noms de fichiers en **anglais** ; textes de l'interface en **français** (centralisés pour une traduction future).
+- Code et noms de fichiers en **anglais** ; textes de l'interface en **français et en anglais** (`src/ui/locales/`).
 - TypeScript strict, pas de `any`.
 - Petits fichiers à responsabilité unique.
 - **Tests d'abord** : pour toute logique nouvelle, écrire les tests Vitest (`*.test.ts` à côté du fichier) et les voir échouer, puis implémenter. Ce qui ne se teste pas en unitaire (WebGL, DOM) est vérifié dans le navigateur. `npm test` doit passer avant chaque commit.

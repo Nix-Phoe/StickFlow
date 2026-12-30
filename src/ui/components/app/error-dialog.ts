@@ -13,7 +13,28 @@ export interface ErrorDialog {
 }
 
 export function createErrorDialog(parent: HTMLElement, { onReload }: { onReload: () => Promise<void> }): ErrorDialog {
-  const detail = h('pre', { class: 'error-dialog__detail' });
+  let current: HTMLDialogElement | null = null;
+
+  return {
+    show(text) {
+      if (current?.open) {
+        const detail = current.querySelector('.error-dialog__detail');
+        if (detail) detail.textContent = text;
+        return;
+      }
+      // Construite au moment de l'erreur : dans la langue du moment (v2.5).
+      current?.remove();
+      const { dialog, reload } = buildDialog(text, onReload);
+      current = dialog;
+      parent.append(dialog);
+      dialog.showModal();
+      reload.focus();
+    },
+  };
+}
+
+function buildDialog(text: string, onReload: () => Promise<void>): { dialog: HTMLDialogElement; reload: HTMLButtonElement } {
+  const detail = h('pre', { class: 'error-dialog__detail' }, [text]);
   const reload = h('button', { type: 'button', class: 'button-primary' }, [icon('reload'), t.reload]);
   const dismiss = h('button', { type: 'button', class: 'button-secondary' }, [t.dismiss]);
   const dialog = h('dialog', { class: 'sheet error-dialog', role: 'alertdialog', 'aria-labelledby': 'error-dialog-title', 'aria-describedby': 'error-dialog-text' }, [
@@ -24,19 +45,11 @@ export function createErrorDialog(parent: HTMLElement, { onReload }: { onReload:
     ]),
     h('div', { class: 'sheet__actions' }, [dismiss, reload]),
   ]);
-  parent.append(dialog);
 
   reload.addEventListener('click', () => {
     reload.disabled = true;
     void onReload().finally(() => window.location.reload());
   });
   dismiss.addEventListener('click', () => dialog.close());
-
-  return {
-    show(text) {
-      detail.textContent = text;
-      if (!dialog.open) dialog.showModal();
-      reload.focus();
-    },
-  };
+  return { dialog, reload };
 }
